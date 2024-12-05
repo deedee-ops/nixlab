@@ -282,7 +282,6 @@ rec {
       terminal = pkgs.kitty;
     };
     zathura.enable = true;
-    zoom.enable = true;
     zsh.promptColor = "magenta";
   };
 
