@@ -32,6 +32,8 @@
         self.nixosModules.features-nixos-time
         self.nixosModules.features-nixos-user
 
+        self.nixosModules.features-nixos-niri
+
         self.nixosModules.themes-catppuccin
       ];
 
@@ -46,10 +48,10 @@
             enable = true;
             filesystem = "ext4";
             swapSize = "4G";
-            systemDiskDevs = [ "/dev/sda" ];
+            systemDiskDevs = [ "/dev/nvme0n1" ];
           };
 
-          grub.mode = "legacy";
+          grub.mode = "uefi";
 
           home-manager = {
             username = "${primaryUser}";
