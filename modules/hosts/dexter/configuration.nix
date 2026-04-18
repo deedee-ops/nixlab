@@ -8,7 +8,7 @@
         (builtins.readFile ../../../assets/ca-rsa4096.crt)
       ];
 
-      primaryUser = "ajgonoix";
+      primaryUser = "ajgon";
       homeModules = [
         self.homeModules.features-home
         self.homeModules.features-home-atuin
@@ -80,7 +80,7 @@
           };
 
           networking = {
-            firewallEnable = false;
+            firewallEnable = true;
             hostname = "dexter";
             mainInterface = {
               name = "enp89s0";
@@ -89,25 +89,13 @@
             };
           };
 
-          niri = rec {
+          niri = {
             features = [ "i915" ];
             displays = [
               "DP-1"
               "HDMI-A-1"
             ];
             launcher = "vicinae";
-            noctaliaShellExtraSettings = {
-              general = {
-                avatarImage = "${../../../assets/avatar.png}";
-              };
-              wallpaper = {
-                directory = "${../../../assets/wallpapers}";
-                monitorDirectories = map (display: {
-                  directory = "${../../../assets/wallpapers}";
-                  name = display;
-                }) displays;
-              };
-            };
           };
 
           ssh = {
