@@ -24,7 +24,8 @@ _: {
             ];
             kernelModules = [ ];
           };
-          kernelModules = [ ];
+          kernelModules = [ "kvm-intel" ];
+          kernelParams = [ "nomodeset" ];
         };
 
         nixpkgs.hostPlatform = lib.mkDefault "x86_64-linux";
