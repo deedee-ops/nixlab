@@ -10,6 +10,8 @@
     }:
     let
       cfg = config.features.home.niri;
+      keepassxcExt = inputs.vicinae-extensions.packages.${pkgs.stdenv.hostPlatform.system}.keepassxc;
+      vicinaeExtensions = config.programs.vicinae.extensions or [ ];
     in
     {
       options.features.home.niri = {
@@ -445,6 +447,15 @@
                     props = [
                       (lib.getExe osConfig.features.nixos.audio.headsetModePackage)
                       "toggle"
+                    ];
+                  };
+                }
+                // lib.optionalAttrs (cfg.launcher == "vicinae" && builtins.elem keepassxcExt vicinaeExtensions) {
+                  # extension commands are @<author>/<install dir = package name>/<command>
+                  "Mod+Shift+P".spawn = _: {
+                    props = [
+                      (lib.getExe inputs.vicinae.packages."${pkgs.stdenv.hostPlatform.system}".default)
+                      "vicinae://launch/@system7/${keepassxcExt.name}/search"
                     ];
                   };
                 };

@@ -1,4 +1,5 @@
-_: {
+{ inputs, ... }:
+{
   flake.homeModules.features-home-vicinae =
     {
       config,
@@ -36,6 +37,7 @@ _: {
             ${lib.getExe' pkgs.systemd "systemctl"} --user restart vicinae
           '';
           packages = [
+            pkgs.keepassxc
             pkgs.libqalculate
             pkgs.ytcast
           ];
@@ -43,6 +45,9 @@ _: {
 
         programs.vicinae = {
           enable = true;
+          extensions = with inputs.vicinae-extensions.packages.${pkgs.stdenv.hostPlatform.system}; [
+            keepassxc
+          ];
           systemd = {
             enable = true;
             autoStart = true;
