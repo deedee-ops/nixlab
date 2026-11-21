@@ -450,6 +450,14 @@
                     ];
                   };
                 }
+                // lib.optionalAttrs (cfg.launcher == "vicinae") {
+                  "Mod+Semicolon".spawn = _: {
+                    props = [
+                      (lib.getExe inputs.vicinae.packages."${pkgs.stdenv.hostPlatform.system}".default)
+                      "vicinae://launch/core/search-emojis"
+                    ];
+                  };
+                }
                 // lib.optionalAttrs (cfg.launcher == "vicinae" && builtins.elem keepassxcExt vicinaeExtensions) {
                   # extension commands are @<author>/<install dir = package name>/<command>
                   "Mod+Shift+P".spawn = _: {
