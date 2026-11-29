@@ -79,7 +79,12 @@
         # linters and formatters
         pkgs.actionlint
         pkgs.deadnix
-        pkgs.hadolint
+        # GHC 9.12 ships time-1.14 and Cabal-syntax-3.14, outside the bounds of language-docker-16.0.0 and
+        # spdx-1.1.0.1; both build and pass tests when jailbroken. Drop once nixpkgs fixes hadolint.
+        (pkgs.hadolint.override {
+          language-docker = pkgs.haskell.lib.compose.doJailbreak pkgs.haskellPackages.language-docker;
+          spdx = pkgs.haskell.lib.compose.doJailbreak pkgs.haskellPackages.spdx;
+        })
         pkgs.markdownlint-cli2
         pkgs.nixfmt
         pkgs.shfmt
