@@ -1,6 +1,11 @@
 _: {
   flake.nixosModules.features-nixos-secrets =
-    { config, lib, ... }:
+    {
+      config,
+      lib,
+      pkgs,
+      ...
+    }:
     let
       cfg = config.features.nixos.secrets;
 
@@ -23,11 +28,12 @@ _: {
         };
         ageKeyFile = lib.mkOption {
           type = lib.types.nullOr lib.types.str;
-          default = null;
-          example = "/var/lib/nixlab/age.key";
+          default = "/var/lib/nixlab/age.key";
           description = ''
-            Dedicated (e.g. post-quantum, `age-keygen -pq`) age identity to decrypt `file` with, instead of the
-            SSH host key. Must be readable by wheel, home-manager decrypts with it as the user.
+            Dedicated age identity (post-quantum, `age-keygen -pq`) that decrypts `file`, readable by wheel because
+            home-manager decrypts as the user. `nix run .#secrets` installs it from the host's KeePassXC `ageKey`
+            entry. null falls back to the SSH host key, which then has to be wheel-readable, so sshd refuses it
+            ("too open") and serves only its other host keys.
           '';
         };
         useShared = lib.mkOption {
@@ -51,10 +57,35 @@ _: {
           defaultSopsFile = cfg.file;
           validateSopsFiles = false;
           age = {
-            sshKeyPaths = lib.mkIf (cfg.ageKeyFile == null) [ "/etc/ssh/ssh_host_ed25519_key" ];
+            sshKeyPaths = if cfg.ageKeyFile == null then [ "/etc/ssh/ssh_host_ed25519_key" ] else [ ];
             keyFile = lib.mkIf (cfg.ageKeyFile != null) cfg.ageKeyFile;
           };
+          # nothing is encrypted with gpg, don't let sops-nix pick up the RSA host key
+          gnupg.sshKeyPaths = [ ];
         };
+
+        system.activationScripts.ssh-host-key-perms = {
+          supportsDryActivation = false;
+          text =
+            if cfg.ageKeyFile == null then
+              # home-manager decrypts with it as the user (qemu-local VMs also need it readable)
+              ''
+                ${lib.getExe' pkgs.coreutils "chgrp"} wheel /etc/ssh/ssh_host_ed25519_key
+                ${lib.getExe' pkgs.coreutils "chmod"} 640 /etc/ssh/ssh_host_ed25519_key
+              ''
+            else
+              # undo the wheel-readable mode older generations set, sshd refuses to load the key with it
+              ''
+                if [ -e /etc/ssh/ssh_host_ed25519_key ]; then
+                  ${lib.getExe' pkgs.coreutils "chown"} root:root /etc/ssh/ssh_host_ed25519_key
+                  ${lib.getExe' pkgs.coreutils "chmod"} 600 /etc/ssh/ssh_host_ed25519_key
+                fi
+              '';
+        };
+        # sshd loads host keys at startup; restart it once so it picks up the 0600 key
+        systemd.services.sshd.restartTriggers = lib.optional (
+          cfg.ageKeyFile != null
+        ) "ed25519-host-key-0600";
 
         # home-manager decrypts the same file as the user
         systemd.tmpfiles.rules = [

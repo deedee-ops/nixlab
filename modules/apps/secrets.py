@@ -5,14 +5,16 @@ Nothing secret ever lives in the repo. KeePassXC is the source of truth, laid ou
     <root group>/                       NIXLAB_KDBX_GROUP, default "nixlab"
       shared/<sops key path>            used by every host with features.nixos.secrets.useShared
       <host>/<sops key path>            host specific, wins over shared
+      <host>/ageKey                     the host's age identity (`age-keygen -pq`), installed at
+                                        features.nixos.secrets.ageKeyFile (root:wheel 0440)
       <host>/bootstrap/<any title>      files copied by nixos-anywhere on install;
                                         custom attributes "path" (absolute) and "mode" (octal, default 0600)
 
 A sops key path like features/home/git/extraConfig is a group per segment, the last one being the entry title.
 The value is the entry's single attachment if it has one (multi-line files), its password otherwise.
 
-The host decrypts with its SSH host key, or with features.nixos.secrets.ageKeyFile if set; the recipient is
-derived from the matching bootstrap entry, so KeePassXC is the only place a key lives.
+The host decrypts with its ageKey (or, with ageKeyFile = null, its SSH host key from the bootstrap entries); the
+recipient is derived from that entry, so KeePassXC is the only place a key lives.
 """
 
 import argparse
@@ -208,14 +210,18 @@ def bootstrap_files(db, host):
     return files
 
 
+def age_identity(db, host):
+    entry = db.groups.get(host, Group()).entries.get("ageKey")
+    if entry is None:
+        die(f"no {host}/ageKey entry (create one from `age-keygen -pq`)")
+    return entry.value(f"{host}/ageKey").strip() + "\n"
+
+
 def recipient(db, host, man):
-    """age recipient matching the key the host decrypts with, derived from its bootstrap entry."""
-    files = {path: content for path, _, content in bootstrap_files(db, host)}
+    """age recipient matching the key the host decrypts with."""
     if man["ageKeyFile"]:
-        identity = files.get(man["ageKeyFile"])
-        if identity is None:
-            die(f"no {host}/bootstrap entry with path {man['ageKeyFile']}")
-        return run(["age-keygen", "-y"], data=identity.encode()).stdout.decode().strip()
+        return run(["age-keygen", "-y"], data=age_identity(db, host).encode()).stdout.decode().strip()
+    files = {path: content for path, _, content in bootstrap_files(db, host)}
     private = files.get(HOST_KEY)
     if private is None:
         die(f"no {host}/bootstrap entry with path {HOST_KEY}")
@@ -279,10 +285,11 @@ def cmd_check(args):
                 source, failed = "MISSING", True
             print(f"  {source:>10}  {key}")
         for key, _ in host_group.walk():
-            if key not in man["keys"] and not key.startswith("bootstrap/"):
+            if key not in man["keys"] and not key.startswith("bootstrap/") and key != "ageKey":
                 print(f"  {'unused':>10}  {host}/{key}")
         try:
-            print(f"  {'recipient':>10}  {recipient(db, host, man)}")
+            r = recipient(db, host, man)
+            print(f"  {'recipient':>10}  {r if len(r) < 80 else r[:20] + '…' + r[-8:]}")
         except SystemExit:
             failed = True
     if not args.hosts:
@@ -303,9 +310,8 @@ def cmd_push(args):
         )
         installs = [(man["file"], encrypted)]
         if man["ageKeyFile"]:
-            # a dedicated identity isn't there on hosts installed before it was configured
-            identity = {path: content for path, _, content in bootstrap_files(db, host)}[man["ageKeyFile"]]
-            installs.append((man["ageKeyFile"], identity.encode()))
+            # hosts installed before the identity existed (or rotated since) get it here
+            installs.append((man["ageKeyFile"], age_identity(db, host).encode()))
         script = "rc=0"
         for dest, data in installs:
             # through a user-owned temp file (0600, mktemp): sudo may need the terminal for its password
@@ -319,7 +325,14 @@ def cmd_push(args):
         if install.returncode != 0:
             die(f"installing {man['file']} on {target} failed")
         if args.apply:
-            run(["ssh", target, "systemctl --user restart sops-nix.service 2>/dev/null || true"])
+            # oneshot units that copy a secret elsewhere (init-kubeconfig, init-gnupg...) have finished long ago,
+            # restarting sops-nix doesn't propagate to them, so they keep serving the old copy until re-run
+            refresh = (
+                "systemctl --user restart sops-nix.service 2>/dev/null || exit 0; "
+                "systemctl --user list-dependencies --reverse --plain sops-nix.service | tail -n +2 "
+                "| grep -o '[^ ]*\\.service$' | xargs -r systemctl --user restart"
+            )
+            run(["ssh", target, refresh])
             print(f"{host}: secrets updated, restart services that read them at startup", file=sys.stderr)
         else:
             print(f"{host}: {man['file']} replaced, used from the next activation on (or --apply)", file=sys.stderr)
@@ -331,6 +344,8 @@ def cmd_bootstrap(args):
     man, encrypted = render(db, args.host)
     out = Path(args.dir)
     files = bootstrap_files(db, args.host) + [(man["file"], 0o440, None)]
+    if man["ageKeyFile"]:
+        files.append((man["ageKeyFile"], 0o440, age_identity(db, args.host)))
     for path, mode, content in files:
         dest = out / path.lstrip("/")
         dest.parent.mkdir(parents=True, exist_ok=True)
