@@ -122,7 +122,8 @@
             mandark = {
               # internet-facing edge: root there must not get to use the agent
               ForwardAgent = false;
-              HostName = "relay.ajgon.casa";
+              # sshd answers only over the tailnet (home-ops tailscale_ssh_only); MagicDNS name
+              HostName = "mandark";
               IdentitiesOnly = true;
               Port = 22;
               User = "ajgon";
