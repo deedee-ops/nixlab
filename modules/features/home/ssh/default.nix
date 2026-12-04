@@ -6,22 +6,10 @@ _: {
       lib,
       ...
     }:
-    let
-      cfg = config.features.home.ssh;
-    in
     {
-      options.features.home.ssh = {
-        sopsSecretsFile = lib.mkOption {
-          type = lib.types.path;
-          description = "Path to sopsfile containing secrets";
-          default = ./secrets.sops.yaml;
-        };
-      };
 
       config = {
-        sops.secrets = lib.genAttrs [ "features/home/ssh/privateKey" ] (_: {
-          sopsFile = cfg.sopsSecretsFile;
-        });
+        sops.secrets."features/home/ssh/privateKey" = { };
 
         programs = {
           ssh = {

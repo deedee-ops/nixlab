@@ -11,24 +11,15 @@ _: {
           description = "Public Host advertised to the clients.";
           example = "towonel.example.com";
         };
-        sopsSecretsFile = lib.mkOption {
-          type = lib.types.path;
-          description = "Path to sopsfile containing secrets";
-        };
       };
 
       config = {
         sops = {
-          secrets =
-            lib.genAttrs
-              [
-                "features/nixos/towonel/hubKek"
-                "features/nixos/towonel/inviteHashKey"
-                "features/nixos/towonel/operatorApiKey"
-              ]
-              (_: {
-                sopsFile = cfg.sopsSecretsFile;
-              });
+          secrets = lib.genAttrs [
+            "features/nixos/towonel/hubKek"
+            "features/nixos/towonel/inviteHashKey"
+            "features/nixos/towonel/operatorApiKey"
+          ] (_: { });
           templates."towonel.env".content = ''
             TOWONEL_INVITE_HASH_KEY=${config.sops.placeholder."features/nixos/towonel/inviteHashKey"}
             TOWONEL_HUB_OPERATOR_API_KEY=${config.sops.placeholder."features/nixos/towonel/operatorApiKey"}

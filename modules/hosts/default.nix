@@ -25,8 +25,7 @@
         }
       );
       description = ''
-        NixOS hosts. Each one is built from `hosts-common` and every `hosts-<name>-*` NixOS module,
-        with `<name>/secrets.sops.yaml` as the default sops file.
+        NixOS hosts. Each one is built from `hosts-common` and every `hosts-<name>-*` NixOS module.
       '';
       default = { };
     };
@@ -50,7 +49,6 @@
           inputs.stylix.nixosModules.stylix
 
           self.nixosModules.hosts-common
-          { sops.defaultSopsFile = ./${name}/secrets.sops.yaml; }
         ]
         ++ lib.attrValues (
           lib.filterAttrs (module: _: lib.hasPrefix "hosts-${name}-" module) self.nixosModules

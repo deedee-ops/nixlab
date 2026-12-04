@@ -28,10 +28,6 @@ _: {
           description = "Relay Host advertised to the clients.";
           example = "relay.example.com";
         };
-        sopsSecretsFile = lib.mkOption {
-          type = lib.types.path;
-          description = "Path to sopsfile containing secrets";
-        };
       };
 
       config = {
@@ -44,7 +40,6 @@ _: {
                 "rustdesk-signal.service"
                 "rustdesk-relay.service"
               ];
-              sopsFile = cfg.sopsSecretsFile;
             });
 
         services.rustdesk-server = {

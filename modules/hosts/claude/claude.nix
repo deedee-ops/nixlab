@@ -150,7 +150,7 @@
         pkgs.kustomize
         pkgs.talosctl
 
-        # secrets - decrypting this host's sops file with the host ssh key
+        # secrets - decrypting this host's sops file (/var/lib/nixlab) with the host ssh key
         pkgs.age
         pkgs.sops
         pkgs.ssh-to-age
@@ -160,13 +160,9 @@
         { config, ... }:
         {
           sops.secrets = {
-            "features/home/claude/configs/talosconfig" = {
-              sopsFile = ./secrets.sops.yaml;
-              mode = "0600";
-            };
+            "features/home/claude/configs/talosconfig".mode = "0600";
             # read-only key, see claude-context.md
             "features/home/claude/configs/unifiApiKey" = {
-              sopsFile = ./secrets.sops.yaml;
               mode = "0600";
               path = "${config.xdg.configHome}/unifi/api-key";
             };

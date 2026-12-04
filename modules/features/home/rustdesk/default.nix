@@ -6,24 +6,12 @@ _: {
       lib,
       ...
     }:
-    let
-      cfg = config.features.home.rustdesk;
-    in
     {
-      options.features.home.rustdesk = {
-        sopsSecretsFile = lib.mkOption {
-          type = lib.types.path;
-          description = "Path to sopsfile containing secrets";
-          default = ./secrets.sops.yaml;
-        };
-      };
 
       config = {
-        sops.secrets =
-          lib.genAttrs [ "features/home/rustdesk/key" "features/home/rustdesk/relayHost" ]
-            (_: {
-              sopsFile = cfg.sopsSecretsFile;
-            });
+        sops.secrets = lib.genAttrs [ "features/home/rustdesk/key" "features/home/rustdesk/relayHost" ] (
+          _: { }
+        );
 
         home.packages = [ pkgs.rustdesk-flutter ];
 

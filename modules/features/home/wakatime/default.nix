@@ -1,22 +1,10 @@
 _: {
   flake.homeModules.features-home-wakatime =
-    { config, lib, ... }:
-    let
-      cfg = config.features.home.wakatime;
-    in
+    { config, ... }:
     {
-      options.features.home.wakatime = {
-        sopsSecretsFile = lib.mkOption {
-          type = lib.types.path;
-          description = "Path to sopsfile containing secrets";
-          default = ./secrets.sops.yaml;
-        };
-      };
 
       config = {
-        sops.secrets = lib.genAttrs [ "features/home/wakatime/apiKey" ] (_: {
-          sopsFile = cfg.sopsSecretsFile;
-        });
+        sops.secrets."features/home/wakatime/apiKey" = { };
 
         home.sessionVariables = {
           WAKATIME_HOME = "${config.xdg.configHome}/wakatime";

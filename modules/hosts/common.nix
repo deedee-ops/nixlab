@@ -13,8 +13,6 @@
           self.nixosModules.theme
         ];
 
-        sops.age.sshKeyPaths = [ "/etc/ssh/ssh_host_ed25519_key" ];
-
         features.nixos = {
           docker.username = user;
 

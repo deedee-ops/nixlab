@@ -22,22 +22,18 @@ _: {
           description = "Tags advertised by this node. Tagged nodes have key expiry disabled by default.";
           example = [ "tag:hatch" ];
         };
-        sopsSecretsFile = lib.mkOption {
-          type = lib.types.nullOr lib.types.path;
-          default = null;
+        unattendedLogin = lib.mkOption {
+          type = lib.types.bool;
+          default = false;
           description = ''
-            Path to sopsfile containing `features/nixos/tailscale/authKey` (auth key or OAuth client secret),
-            used to join the tailnet unattended. If null, the node has to be logged in manually with `tailscale up`.
+            Join the tailnet unattended with the `features/nixos/tailscale/authKey` secret (auth key or OAuth client
+            secret). If false, the node has to be logged in manually with `tailscale up`.
           '';
         };
       };
 
       config = {
-        sops.secrets = lib.mkIf (cfg.sopsSecretsFile != null) {
-          "features/nixos/tailscale/authKey" = {
-            sopsFile = cfg.sopsSecretsFile;
-          };
-        };
+        sops.secrets = lib.mkIf cfg.unattendedLogin { "features/nixos/tailscale/authKey" = { }; };
 
         services.tailscale = {
           enable = true;
@@ -46,9 +42,9 @@ _: {
           # loose reverse path filtering, otherwise replies from subnet routes get dropped
           useRoutingFeatures = if cfg.acceptRoutes then "client" else "none";
 
-          authKeyFile = lib.mkIf (
-            cfg.sopsSecretsFile != null
-          ) config.sops.secrets."features/nixos/tailscale/authKey".path;
+          authKeyFile =
+            lib.mkIf cfg.unattendedLogin
+              config.sops.secrets."features/nixos/tailscale/authKey".path;
           # only used when authKeyFile is an OAuth client secret (OAuth nodes are ephemeral by default)
           authKeyParameters = {
             ephemeral = false;

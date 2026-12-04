@@ -7,21 +7,10 @@
       lib,
       ...
     }:
-    let
-      cfg = config.features.home.vicinae;
-    in
     {
-      options.features.home.vicinae = {
-        sopsSecretsFile = lib.mkOption {
-          type = lib.types.path;
-          description = "Path to sopsfile containing secrets";
-          default = ./secrets.sops.yaml;
-        };
-      };
 
       config = {
         sops.secrets = lib.genAttrs [ "features/home/vicinae/ytcast.json" ] (_: {
-          sopsFile = cfg.sopsSecretsFile;
           path = "${config.xdg.cacheHome}/ytcast/ytcast.json";
         });
 

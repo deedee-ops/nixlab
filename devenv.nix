@@ -7,9 +7,8 @@
 }:
 
 {
-  env = {
-    SOPS_AGE_KEY = config.secretspec.secrets.SOPS_AGE_KEY or "";
-  };
+  # where `nix run .#secrets` finds the host secrets (NIXLAB_KDBX is set in enterShell, it needs $HOME)
+  env.NIXLAB_KDBX_GROUP = "Homelab/nixlab";
 
   packages = [
     inputs.deploy-rs.packages."${pkgs.stdenv.hostPlatform.system}".default
@@ -104,6 +103,7 @@
   };
 
   enterShell = ''
+    export NIXLAB_KDBX="''${NIXLAB_KDBX:-$HOME/Sync/keepassxc/Passwords.kdbx}"
     ${lib.getExe pkgs.git} fetch --all
   '';
 }

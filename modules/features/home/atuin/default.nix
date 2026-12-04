@@ -1,24 +1,13 @@
 _: {
   flake.homeModules.features-home-atuin =
     { config, lib, ... }:
-    let
-      cfg = config.features.home.atuin;
-    in
     {
-      options.features.home.atuin = {
-        sopsSecretsFile = lib.mkOption {
-          type = lib.types.path;
-          description = "Path to sopsfile containing secrets";
-          default = ./secrets.sops.yaml;
-        };
-      };
       config = {
-        sops.secrets =
-          lib.genAttrs
-            [ "features/home/atuin/encryptedKey" "features/home/atuin/username" "features/home/atuin/password" ]
-            (_: {
-              sopsFile = cfg.sopsSecretsFile;
-            });
+        sops.secrets = lib.genAttrs [
+          "features/home/atuin/encryptedKey"
+          "features/home/atuin/username"
+          "features/home/atuin/password"
+        ] (_: { });
 
         programs = {
           atuin = {

@@ -1,21 +1,9 @@
 _: {
   flake.homeModules.features-home-git =
-    { config, lib, ... }:
-    let
-      cfg = config.features.home.git;
-    in
+    { config, ... }:
     {
-      options.features.home.git = {
-        sopsSecretsFile = lib.mkOption {
-          type = lib.types.path;
-          description = "Path to sopsfile containing secrets";
-          default = ./secrets.sops.yaml;
-        };
-      };
       config = {
-        sops.secrets = lib.genAttrs [ "features/home/git/extraConfig" ] (_: {
-          sopsFile = cfg.sopsSecretsFile;
-        });
+        sops.secrets."features/home/git/extraConfig" = { };
 
         programs = {
           git = {

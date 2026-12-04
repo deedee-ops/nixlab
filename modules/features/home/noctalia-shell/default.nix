@@ -22,16 +22,9 @@
           description = "Extra plugins (`<author>/<plugin>`) to enable on top of the defaults";
           default = [ ];
         };
-        sopsSecretsFile = lib.mkOption {
-          type = lib.types.path;
-          description = "Path to sopsfile containing secrets";
-          default = ./secrets.sops.yaml;
-        };
       };
       config = {
-        sops.secrets = lib.genAttrs [ "features/home/noctalia-shell/todo/caldavPassword" ] (_: {
-          sopsFile = cfg.sopsSecretsFile;
-        });
+        sops.secrets."features/home/noctalia-shell/todo/caldavPassword" = { };
 
         # todo plugin opens links with xdg-open
         home.packages = [ pkgs.xdg-utils ];
