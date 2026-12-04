@@ -22,8 +22,6 @@ jobs:
         run: |
           git clone "http://x-access-token:${FORGEJO_TOKEN}@${FORGEJO_SERVER_URL#http*://}/${FORGEJO_REPOSITORY}.git" .
 
-          printf 'secretspec:\n  enable: false\n' > devenv.local.yaml
-
       - name: Update, build and push to cache
         run: |-
           mkdir -p ~/.config/nix

@@ -1,6 +1,5 @@
 {
   inputs,
-  config,
   pkgs,
   lib,
   ...
@@ -17,7 +16,6 @@
     pkgs.nh
     pkgs.nix-inspect
     pkgs.nix-output-monitor
-    pkgs.sops
     pkgs.yq-go
   ];
 
@@ -49,9 +47,13 @@
       end-of-file-fixer.enable = true;
       fix-byte-order-marker.enable = true;
       mixed-line-endings.enable = true;
-      pre-commit-hook-ensure-sops = {
+      # secrets live in KeePassXC (nix run .#secrets), not even encrypted ones may enter the repo
+      forbid-secrets = {
         enable = true;
-        files = ".+\.sops\..*";
+        name = "forbid-secrets";
+        entry = "sh -c 'echo \"secrets belong in KeePassXC: $*\" >&2; exit 1' --";
+        files = "(\\.sops\\.|\\.(age|enc|kdbx|key|pem)$)";
+        language = "system";
       };
       trim-trailing-whitespace.enable = true;
 
