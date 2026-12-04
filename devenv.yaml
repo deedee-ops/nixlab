@@ -15,7 +15,3 @@ inputs:
     url: github:nix-community/nixos-anywhere
   nixpkgs:
     url: github:nixos/nixpkgs/nixos-unstable
-
-secretspec:
-  enable: true
-  provider: keyring

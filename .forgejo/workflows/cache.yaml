@@ -27,8 +27,6 @@ jobs:
           git fetch --depth=1 origin "${FORGEJO_REF_NAME}"
           git checkout FETCH_HEAD
 
-          printf 'secretspec:\n  enable: false\n' > devenv.local.yaml
-
       - name: Build and push to cache
         run: |-
           mkdir -p ~/.config/nix
