@@ -72,9 +72,14 @@ in
                 };
               };
 
-              sops.age.sshKeyPaths = [
-                "/home/${primaryUser}/.config/sops-nix/secrets/features/home/ssh/privateKey"
-              ];
+              sops = {
+                # rendered from KeePassXC like a host file, never part of the repo
+                defaultSopsFile = "/home/${primaryUser}/.config/sops-nix/secrets.sops.yaml";
+                validateSopsFiles = false;
+                age.sshKeyPaths = [
+                  "/home/${primaryUser}/.config/sops-nix/secrets/features/home/ssh/privateKey"
+                ];
+              };
             }
           ]
           ++ homeModules;

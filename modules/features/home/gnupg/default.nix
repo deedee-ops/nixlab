@@ -21,16 +21,9 @@ _: {
           description = "List of paths to public keys";
           default = [ ./ajgon.gpg ];
         };
-        sopsSecretsFile = lib.mkOption {
-          type = lib.types.path;
-          description = "Path to sopsfile containing secrets";
-          default = ./secrets.sops.yaml;
-        };
       };
       config = {
-        sops.secrets = lib.genAttrs [ "features/home/gnupg/keyId" "features/home/gnupg/keyData" ] (_: {
-          sopsFile = cfg.sopsSecretsFile;
-        });
+        sops.secrets = lib.genAttrs [ "features/home/gnupg/keyId" "features/home/gnupg/keyData" ] (_: { });
 
         home.shellAliases.gpgkill = "${lib.getExe' pkgs.gnupg "gpgconf"} --kill gpg-agent";
 

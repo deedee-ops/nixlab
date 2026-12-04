@@ -46,7 +46,7 @@
             ++ cfg.modules;
 
             sops = {
-              inherit (config.sops) defaultSopsFile age;
+              inherit (config.sops) defaultSopsFile validateSopsFiles age;
             };
 
             home = {

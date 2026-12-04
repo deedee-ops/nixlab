@@ -7,35 +7,18 @@
       pkgs,
       ...
     }:
-    let
-      cfg = config.features.home.opencode;
-    in
     {
-      options.features.home.opencode = {
-        sopsSecretsFile = lib.mkOption {
-          type = lib.types.path;
-          description = "Path to sopsfile containing secrets";
-          default = ./secrets.sops.yaml;
-        };
-      };
       config = {
         sops.secrets = {
-          "features/home/opencode/configs/kubeconfig" = {
-            sopsFile = cfg.sopsSecretsFile;
-          };
-          "features/home/opencode/configs/talosconfig" = {
-            sopsFile = cfg.sopsSecretsFile;
-          };
+          "features/home/opencode/configs/kubeconfig" = { };
+          "features/home/opencode/configs/talosconfig" = { };
           "features/home/opencode/agents/chat.md" = {
-            sopsFile = cfg.sopsSecretsFile;
             path = "${config.xdg.configHome}/opencode/agents/chat.md";
           };
           "features/home/opencode/agents/hermes.md" = {
-            sopsFile = cfg.sopsSecretsFile;
             path = "${config.xdg.configHome}/opencode/agents/hermes.md";
           };
           "features/home/opencode/agents/homelab-k8s-debugger.md" = {
-            sopsFile = cfg.sopsSecretsFile;
             path = "${config.xdg.configHome}/opencode/agents/homelab-k8s-debugger.md";
           };
         };

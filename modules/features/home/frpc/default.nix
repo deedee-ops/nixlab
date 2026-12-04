@@ -39,11 +39,6 @@ _: {
     in
     {
       options.features.home.frpc = {
-        sopsSecretsFile = lib.mkOption {
-          type = lib.types.path;
-          description = "Path to sopsfile containing secrets";
-          default = ./secrets.sops.yaml;
-        };
         serverAddr = lib.mkOption {
           type = lib.types.str;
           description = "frps control endpoint, also the name its TLS certificate is checked against";
@@ -62,9 +57,7 @@ _: {
       };
 
       config = {
-        sops.secrets."features/home/frpc/token" = {
-          sopsFile = cfg.sopsSecretsFile;
-        };
+        sops.secrets."features/home/frpc/token" = { };
         home.packages = [ share ];
       };
     };

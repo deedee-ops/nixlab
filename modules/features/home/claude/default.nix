@@ -12,11 +12,6 @@
     in
     {
       options.features.home.claude = {
-        sopsSecretsFile = lib.mkOption {
-          type = lib.types.path;
-          description = "Path to sopsfile containing secrets";
-          default = ./secrets.sops.yaml;
-        };
         defaultContext = lib.mkOption {
           type = lib.types.nullOr lib.types.str;
           default = null;
@@ -49,12 +44,8 @@
         in
         {
           sops.secrets = {
-            "features/home/claude/configs/kubeconfig" = {
-              sopsFile = cfg.sopsSecretsFile;
-            };
-            "features/home/claude/configs/talosconfig" = {
-              sopsFile = cfg.sopsSecretsFile;
-            };
+            "features/home/claude/configs/kubeconfig" = { };
+            "features/home/claude/configs/talosconfig" = { };
           };
 
           home = {

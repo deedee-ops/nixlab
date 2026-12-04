@@ -2,6 +2,7 @@
 {
   perSystem =
     {
+      config,
       inputs',
       pkgs,
       lib,
@@ -13,14 +14,12 @@
         program = pkgs.writeShellApplication {
           name = "bootstrap";
           runtimeInputs = [
+            config.packages.secrets
             inputs'.nixos-anywhere.packages.default
-            pkgs.sops
-            pkgs.yq-go
           ];
           text = ''
             ${lib.join "\n" (
               lib.mapAttrsToList (name: host: ''
-                export SOPS_${name}="${host.config.sops.defaultSopsFile}"
                 export CA_BUNDLE_${name}="${host.config.security.pki.caBundle}"
               '') self.nixosConfigurations
             )}

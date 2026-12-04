@@ -17,18 +17,13 @@ _: {
           default = null;
           example = "http://10.42.67.69";
         };
-        sopsSecretsFile = lib.mkOption {
-          type = lib.types.path;
-          description = "Path to sopsfile containing secrets";
-        };
       };
 
       config = {
-        sops.secrets =
-          lib.genAttrs [ "features/nixos/openconnect/config" "features/nixos/openconnect/password" ]
-            (_: {
-              sopsFile = cfg.sopsSecretsFile;
-            });
+        sops.secrets = lib.genAttrs [
+          "features/nixos/openconnect/config"
+          "features/nixos/openconnect/password"
+        ] (_: { });
         systemd = {
           services.openconnect = {
             description = "OpenConnect Interface";

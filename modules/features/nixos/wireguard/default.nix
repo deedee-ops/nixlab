@@ -6,21 +6,10 @@ _: {
       pkgs,
       ...
     }:
-    let
-      cfg = config.features.nixos.wireguard;
-    in
     {
-      options.features.nixos.wireguard = {
-        sopsSecretsFile = lib.mkOption {
-          type = lib.types.path;
-          description = "Path to sopsfile containing secrets";
-          default = ./secrets.sops.yaml;
-        };
-      };
 
       config = {
         sops.secrets = lib.genAttrs [ "features/nixos/wireguard/config" ] (_: {
-          sopsFile = cfg.sopsSecretsFile;
           path = "/etc/wireguard/wg0.conf";
         });
 

@@ -133,6 +133,7 @@
         self.nixosModules.features-nixos-docker
         self.nixosModules.features-nixos-home-manager
         self.nixosModules.features-nixos-locales
+        self.nixosModules.features-nixos-secrets
         self.nixosModules.features-nixos-ssh
         self.nixosModules.features-nixos-system
         self.nixosModules.features-nixos-time

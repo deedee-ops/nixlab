@@ -41,7 +41,6 @@
 
           openconnect = {
             keepaliveHost = "http://10.3.71.36";
-            sopsSecretsFile = ./secrets.sops.yaml;
           };
 
           system = {
@@ -85,23 +84,9 @@
             defaultContext = builtins.readFile ./claude-context.md;
             extraArgs = "--dns=10.82.8.42";
             extraMounts = [ "/home/${primaryUser}/Projects/k8s-gitops:/home/ubuntu/k8s-gitops" ];
-            sopsSecretsFile = ./secrets.sops.yaml;
           };
 
-          git = {
-            sopsSecretsFile = ./secrets.sops.yaml;
-          };
-
-          gnupg = {
-            sopsSecretsFile = ./secrets.sops.yaml;
-            publicKeys = [ ./work.gpg ];
-          };
-
-          kubernetes = {
-            sopsSecretsFile = ./secrets.sops.yaml;
-          };
-
-          ssh.sopsSecretsFile = ./secrets.sops.yaml;
+          gnupg.publicKeys = [ ./work.gpg ];
 
           zsh = {
             promptColor = "blue";

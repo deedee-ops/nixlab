@@ -23,15 +23,7 @@ _: {
         };
       };
       config = {
-        sops.secrets = {
-          "features/nixos/user/hashedPassword".neededForUsers = true;
-          "features/nixos/user/homeAgeKey" = {
-            inherit (config.users.users."${cfg.name}") group;
-            owner = config.users.users."${cfg.name}".name;
-            mode = "0440";
-            path = "${config.users.users."${cfg.name}".home}/.config/sops/age/keys.txt";
-          };
-        };
+        sops.secrets."features/nixos/user/hashedPassword".neededForUsers = true;
 
         users.users."${cfg.name}" = {
           isNormalUser = true;
@@ -59,17 +51,9 @@ _: {
         };
 
         system.activationScripts = {
-          create-extra-dirs-and-fix-home-perms = {
-            deps = [
-              "users"
-              "setupSecrets"
-            ];
-            text = ''
-              for dir in .config .config/sops .config/sops/age; do
-                chown ${cfg.name}:users "${config.users.users."${cfg.name}".home}/$dir"
-              done
-            ''
-            + lib.concatStringsSep "\n" (
+          create-extra-dirs = {
+            deps = [ "users" ];
+            text = lib.concatStringsSep "\n" (
               builtins.map (extraDir: ''
                 mkdir -p ${extraDir} || true
                 chown ${cfg.name}:users "${extraDir}"

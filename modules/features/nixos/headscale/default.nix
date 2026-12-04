@@ -42,10 +42,6 @@ _: {
           description = "Headscale server Host.";
           example = "headscale.example.com";
         };
-        sopsSecretsFile = lib.mkOption {
-          type = lib.types.path;
-          description = "Path to sopsfile containing secrets";
-        };
       };
 
       config = {
@@ -60,7 +56,6 @@ _: {
               owner = "headscale";
               group = "headscale";
               mode = "0640";
-              sopsFile = cfg.sopsSecretsFile;
             });
 
         services = {

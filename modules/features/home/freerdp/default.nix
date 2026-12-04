@@ -42,10 +42,6 @@ _: {
           };
           default = { };
         };
-        sopsSecretsFile = lib.mkOption {
-          type = lib.types.path;
-          description = "Path to sopsfile containing secrets";
-        };
       };
       config = {
         sops.secrets = lib.mapAttrs' (name: _: {

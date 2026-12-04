@@ -19,8 +19,8 @@
             systemDiskDevs = [ "/dev/nvme0n1" ];
           };
 
-          # modules using secrets must read them from this host's sopsfile - the box is fully controlled by an agent,
-          # so it must never receive the shared home-manager age key
+          # the box is fully controlled by an agent, so it must never receive shared secrets: every secret its
+          # modules use (e.g. its own ssh key with per-repo forgejo access) comes from its own KeePassXC group
           home-manager.modules = [
             self.homeModules.features-home-bat
             self.homeModules.features-home-btop
@@ -33,6 +33,8 @@
             self.homeModules.features-home-zellij
             self.homeModules.features-home-zsh
           ];
+
+          secrets.useShared = false;
 
           networking = {
             hostname = "claude";
@@ -50,12 +52,6 @@
 
       home-manager.users.${config.features.nixos.user.name} = {
         features.home = {
-          git.sopsSecretsFile = ./secrets.sops.yaml;
-          kubernetes.sopsSecretsFile = ./secrets.sops.yaml;
-          nix.sopsSecretsFile = ./secrets.sops.yaml;
-          # own key (not the personal one), granted per-repo access on forgejo
-          ssh.sopsSecretsFile = ./secrets.sops.yaml;
-
           zsh.promptColor = "red";
         };
       };

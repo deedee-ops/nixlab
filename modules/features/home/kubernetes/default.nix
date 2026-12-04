@@ -8,7 +8,6 @@
       ...
     }:
     let
-      cfg = config.features.home.kubernetes;
       krewCfg = config.programs.krewfile;
       krewfileSync = pkgs.writeShellScript "krewfile-sync" ''
         set -e
@@ -26,17 +25,9 @@
       '';
     in
     {
-      options.features.home.kubernetes = {
-        sopsSecretsFile = lib.mkOption {
-          type = lib.types.path;
-          description = "Path to sopsfile containing secrets";
-          default = ./secrets.sops.yaml;
-        };
-      };
 
       config = {
         sops.secrets = lib.genAttrs [ "features/home/kubernetes/kubeconfig" ] (_: {
-          sopsFile = cfg.sopsSecretsFile;
           mode = "0600";
         });
 

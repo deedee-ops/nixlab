@@ -7,9 +7,9 @@ fi
 
 MACHINE="$1"
 
-sopsfile="SOPS_${MACHINE}"
-if [[ ! -v $sopsfile || -z ${!sopsfile} ]]; then
-  echo "'${MACHINE}' is not configured in sops"
+cabundle="CA_BUNDLE_${MACHINE}"
+if [[ ! -v $cabundle || -z ${!cabundle} ]]; then
+  echo "'${MACHINE}' is not a nixosConfiguration"
   exit 1
 fi
 
@@ -25,25 +25,12 @@ cleanup() {
 }
 trap cleanup EXIT
 
-YAML=$(sops -d "${!sopsfile}")
-
-count=$(echo "$YAML" | yq '.bootstrap | length')
-
-for i in $(seq 0 $((count - 1))); do
-  fpath=$(echo "$YAML" | yq ".bootstrap[$i].path")
-  content=$(echo "$YAML" | yq ".bootstrap[$i].content")
-  mode=$(echo "$YAML" | yq ".bootstrap[$i].mode")
-
-  dest="${temp}/${fpath}"
-  mkdir -p "$(dirname "$dest")"
-  printf '%s\n' "$content" > "$dest"
-  chmod "$mode" "$dest"
-done
+# host keys + the host's secrets file, rendered from KeePassXC; temp dir is private (mktemp -d is 0700)
+secrets bootstrap "${MACHINE}" "${temp}"
 
 # nixos-anywhere points the installer at the machine's substituters (nix.ajgon.casa), which is signed by the
 # homelab CA the stock installer doesn't trust. Kexec first (no-op if the target already runs an installer),
 # then make the installer's nix use the target host's own CA bundle, then do the actual install.
-cabundle="CA_BUNDLE_${MACHINE}"
 nixos-anywhere --phases kexec --no-use-machine-substituters --flake ".#${MACHINE}" "root@${IP}"
 # installer host keys are ephemeral, nixos-anywhere doesn't check them either
 # shellcheck disable=SC2016 # $HOME must expand on the target

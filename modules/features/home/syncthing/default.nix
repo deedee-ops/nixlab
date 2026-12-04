@@ -43,11 +43,6 @@ _: {
             Written on activation as a regular file, overwriting edits made in the GUI.
           '';
         };
-        sopsSecretsFile = lib.mkOption {
-          type = lib.types.path;
-          description = "Path to sopsfile containing secrets";
-          default = ./secrets.sops.yaml;
-        };
       };
       config = {
         home = {
