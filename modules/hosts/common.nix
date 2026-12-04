@@ -119,10 +119,23 @@
               Port = 22;
               User = "git";
             };
-            mandark = {
-              # internet-facing edge: root there must not get to use the agent
+            # mandark (internet-facing edge) answers ssh only over the tailnet (home-ops
+            # tailscale_ssh_only). Agent forwarding stays off: root there must not get to use it.
+            # Same host key either way, so both share one known_hosts entry.
+            mandark-nas = {
+              # off the tailnet, through the NAS subnet router; the NAS doesn't take tailnet DNS,
+              # so the address, not the MagicDNS name (needs TCP forwarding on the TrueNAS sshd)
               ForwardAgent = false;
-              # sshd answers only over the tailnet (home-ops tailscale_ssh_only); MagicDNS name
+              HostKeyAlias = "mandark";
+              HostName = "100.113.15.15";
+              IdentitiesOnly = true;
+              Port = 22;
+              ProxyJump = "nas";
+              User = "ajgon";
+            };
+            mandark-tnet = {
+              ForwardAgent = false;
+              HostKeyAlias = "mandark";
               HostName = "mandark";
               IdentitiesOnly = true;
               Port = 22;
