@@ -120,7 +120,8 @@
               User = "git";
             };
             mandark = {
-              ForwardAgent = true;
+              # internet-facing edge: root there must not get to use the agent
+              ForwardAgent = false;
               HostName = "relay.ajgon.casa";
               IdentitiesOnly = true;
               Port = 22;
