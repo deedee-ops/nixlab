@@ -39,6 +39,9 @@
             mainInterface.name = "eth0";
           };
 
+          # TODO: drop with the work refactor, until then it decrypts with the (wheel-readable) SSH host key
+          secrets.ageKeyFile = null;
+
           openconnect = {
             keepaliveHost = "http://10.3.71.36";
           };
