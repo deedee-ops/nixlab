@@ -54,11 +54,11 @@
             settings = {
               sticky = {
                 firefox = {
-                  app-id = "firefox";
-                  title = "Picture-in-Picture";
+                  app_id = "^(firefox|youtube)$";
+                  title = "^Picture-in-Picture$";
                 };
                 keepassxc-unlock = {
-                  app-id = "org.keepassxc.KeePassXC";
+                  app_id = "^org\\.keepassxc\\.KeePassXC$";
                   title = "Unlock Database";
                 };
               };
@@ -561,7 +561,7 @@
                 window-rule = {
                   match = _: {
                     props = {
-                      title = "Obsidian";
+                      app-id = "^md\\.obsidian\\.Obsidian$";
                     };
                   };
                   open-maximized = true;
@@ -627,7 +627,12 @@
                 window-rule = {
                   match = _: {
                     props = {
-                      app-id = "youtube";
+                      app-id = "^youtube$";
+                    };
+                  };
+                  exclude = _: {
+                    props = {
+                      title = "^Picture-in-Picture$";
                     };
                   };
                   open-maximized = true;
@@ -637,8 +642,8 @@
                 window-rule = {
                   match = _: {
                     props = {
-                      app-id = "firefox";
-                      title = "Picture-in-Picture";
+                      app-id = "^(firefox|youtube)$";
+                      title = "^Picture-in-Picture$";
                     };
                   };
                   open-floating = true;
