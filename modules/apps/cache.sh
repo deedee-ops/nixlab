@@ -29,7 +29,6 @@ done
 if $ci; then
   if [[ -n "${NIX_SSL_CERT_FILE}" ]]; then
     cat assets/ca-ec384.crt >>"${NIX_SSL_CERT_FILE}"
-    cat assets/ca-rsa4096.crt >>"${NIX_SSL_CERT_FILE}"
   fi
 
   mkdir -p ~/.config/nix

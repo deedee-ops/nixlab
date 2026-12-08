@@ -9,11 +9,8 @@ _: {
     let
       cfg = config.features.home.frpc;
 
-      # frps presents an openbao-issued certificate, so trust only the homelab roots.
-      caFile = pkgs.writeText "homelab-ca.crt" (
-        builtins.readFile ../../../../assets/ca-ec384.crt
-        + builtins.readFile ../../../../assets/ca-rsa4096.crt
-      );
+      # frps presents an openbao-issued certificate, so trust only the homelab root.
+      caFile = pkgs.writeText "homelab-ca.crt" (builtins.readFile ../../../../assets/ca-ec384.crt);
 
       share = pkgs.writeShellApplication {
         name = "share";
