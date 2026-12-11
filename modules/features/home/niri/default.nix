@@ -28,6 +28,36 @@
           ];
         };
 
+        outputs = lib.mkOption {
+          type = lib.types.attrsOf (
+            lib.types.submodule {
+              options.position = lib.mkOption {
+                type = lib.types.nullOr (
+                  lib.types.submodule {
+                    options = {
+                      x = lib.mkOption { type = lib.types.int; };
+                      y = lib.mkOption { type = lib.types.int; };
+                    };
+                  }
+                );
+                description = "Position in the global (logical, scaled) coordinate space.";
+                default = null;
+              };
+            }
+          );
+          description = ''
+            Per-output settings, keyed by connector name or "Make Model Serial" (see `niri msg outputs`).
+            Outputs left out (or without position) are placed automatically.
+          '';
+          default = { };
+          example = {
+            "Acer Technologies XV273K 0x9481111C".position = {
+              x = 0;
+              y = 0;
+            };
+          };
+        };
+
         launcher = lib.mkOption {
           type = lib.types.enum [
             "noctalia"
@@ -468,6 +498,21 @@
                   };
                 };
             })
+            + lib.optionalString (cfg.outputs != { }) (
+              "\n"
+              + toKdl (
+                lib.mapAttrsToList (name: output: {
+                  output = _: {
+                    props = [ name ];
+                    content = lib.optionalAttrs (output.position != null) {
+                      position = _: {
+                        props = { inherit (output.position) x y; };
+                      };
+                    };
+                  };
+                }) cfg.outputs
+              )
+            )
             + "\n"
             + (toKdl (
               builtins.map

@@ -52,10 +52,29 @@
       systemd.network.networks."1003-br0-up".dhcpV4Config.ClientIdentifier = "mac";
 
       home-manager.users.${config.features.nixos.user.name}.features.home = {
-        niri.displays = [
-          "DP-1"
-          "HDMI-A-1"
-        ];
+        # matched by make/model/serial, so cables can go into any port; named workspaces open on the last one
+        niri =
+          let
+            left = "Acer Technologies XV273K 0x9481111C";
+            right = "Acer Technologies XV275K V 9312029A02X00";
+          in
+          {
+            displays = [
+              left
+              right
+            ];
+            # scale stays automatic (1.5, 2560x1440 logical)
+            outputs = {
+              ${left}.position = {
+                x = 0;
+                y = 0;
+              };
+              ${right}.position = {
+                x = 2560;
+                y = 0;
+              };
+            };
+          };
 
         noctalia-shell.extraSettings = builtins.fromTOML (builtins.readFile ./noctalia.toml);
       };

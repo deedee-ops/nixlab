@@ -61,7 +61,37 @@
             username = primaryUser;
           };
 
-          niri.displays = [ "eDP-1" ];
+          # Same monitors as dexter (left XV273K, right XV275K), matched by make/model/serial because USB-C
+          # connector names depend on the port used. Named workspaces open on the last display and niri moves
+          # them back to it whenever it reconnects; without monitors everything stays on eDP-1.
+          niri =
+            let
+              left = "Acer Technologies XV273K 0x9481111C";
+              right = "Acer Technologies XV275K V 9312029A02X00";
+            in
+            {
+              displays = [
+                "eDP-1"
+                left
+                right
+              ];
+              # scale stays automatic: 1.5 on the 4K monitors (2560x1440 logical), 1.5 on the 2560x1600 panel
+              # (1706x1066 logical), which sits centered below them
+              outputs = {
+                ${left}.position = {
+                  x = 0;
+                  y = 0;
+                };
+                ${right}.position = {
+                  x = 2560;
+                  y = 0;
+                };
+                eDP-1.position = {
+                  x = 2560 - 1706 / 2;
+                  y = 1440;
+                };
+              };
+            };
 
           noctalia-shell = {
             extraSettings = builtins.fromTOML (builtins.readFile ./noctalia.toml);
