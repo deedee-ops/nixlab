@@ -36,6 +36,7 @@
               pkgs.p7zip
               pkgs.pwgen
               pkgs.ripgrep
+              pkgs.sqlite-interactive
               pkgs.unrar
               pkgs.unzip
               pkgs.wget
