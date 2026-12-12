@@ -54,6 +54,7 @@
           python-pkgs: with python-pkgs; [
             beautifulsoup4
             httpx
+            jsonschema
             matplotlib
             numpy
             pandas
@@ -88,13 +89,21 @@
 
         # linters and formatters
         pkgs.actionlint
+        pkgs.ansible-lint
+        pkgs.check-jsonschema
+        pkgs.commitizen
         pkgs.deadnix
+        # also on PATH for home-ops' lint-secrets hook, which calls a bare `gitleaks` outside devenv
+        pkgs.gitleaks
         pkgs.hadolint
         pkgs.markdownlint-cli2
         pkgs.nixfmt
+        pkgs.ruff
         pkgs.shfmt
         pkgs.statix
+        pkgs.yamlfmt
         pkgs.yamllint
+        pkgs.zizmor
 
         # general cli
         pkgs.fd
@@ -105,6 +114,8 @@
         pkgs.htop
         pkgs.just
         pkgs.lsof
+        pkgs.minijinja
+        pkgs.nix-diff
         pkgs.p7zip
         pkgs.prek
         pkgs.pv
@@ -148,11 +159,17 @@
 
         # homelab
         pkgs.cilium-cli
+        pkgs.crane
         pkgs.fluxcd
         pkgs.hubble
+        pkgs.kind
         pkgs.kubeconform
         pkgs.kubernetes-helm
         pkgs.kustomize
+        # promtool
+        pkgs.prometheus.cli
+        pkgs.regclient
+        pkgs.renovate
         pkgs.talosctl
 
         # secrets - decrypting this host's sops file (/var/lib/nixlab) with the host ssh key
