@@ -23,6 +23,12 @@ _: {
           default = false;
           description = "If you have issues with grub not being detected by EFI, set this to true.";
         };
+        osProber = lib.mkOption {
+          type = lib.types.bool;
+          default = false;
+          description = "Run os-prober to add boot entries for other operating systems (dual boot).";
+          example = true;
+        };
       };
 
       config = {
@@ -39,7 +45,7 @@ _: {
           grub = {
             enable = true;
             device = "nodev";
-            useOSProber = true;
+            useOSProber = cfg.osProber;
           }
           // lib.optionalAttrs (cfg.mode == "uefi") {
             inherit (cfg) efiInstallAsRemovable;
