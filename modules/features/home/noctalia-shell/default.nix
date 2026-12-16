@@ -70,6 +70,8 @@
             {
               shell = {
                 avatar_path = "${../../../../assets/avatar.png}";
+                # nothing else answers polkit prompts in the session (KeePassXC Quick Unlock, udisks, NetworkManager...)
+                polkit_agent = true;
               };
 
               bar.main = {
