@@ -79,7 +79,7 @@ _: {
           ControlPersist = "10m";
         };
 
-        features.home.noctalia-shell.extraSettings.hooks.session_locked = [ (lib.getExe forgetAuth) ];
+        features.home.noctalia-shell.hooks.session_locked = [ (lib.getExe forgetAuth) ];
       };
     };
 }

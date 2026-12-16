@@ -22,6 +22,17 @@
           description = "Extra plugins (`<author>/<plugin>`) to enable on top of the defaults";
           default = [ ];
         };
+        hooks = lib.mkOption {
+          type = lib.types.attrsOf (lib.types.listOf lib.types.str);
+          description = ''
+            Commands per noctalia hook (`session_locked`, `session_unlocked`, ...). Unlike `extraSettings`, which
+            merges shallowly, definitions from several modules add up.
+          '';
+          default = { };
+          example = {
+            session_locked = [ "notify-send locked" ];
+          };
+        };
       };
       config = {
         sops.secrets."features/home/noctalia-shell/todo/caldavPassword" = { };
@@ -55,132 +66,135 @@
         programs.noctalia = {
           enable = true;
 
-          settings = lib.recursiveUpdate {
-            shell = {
-              avatar_path = "${../../../../assets/avatar.png}";
-            };
-
-            bar.main = {
-              position = "top";
-              margin_ends = 0;
-              radius = 0;
-              concave_edge_corners = false;
-
-              dead_zone.actions = {
-                scroll_up = "workspace-switch prev";
-                scroll_down = "workspace-switch next";
+          settings = lib.recursiveUpdate (
+            {
+              shell = {
+                avatar_path = "${../../../../assets/avatar.png}";
               };
-            };
 
-            backdrop.enabled = true;
+              bar.main = {
+                position = "top";
+                margin_ends = 0;
+                radius = 0;
+                concave_edge_corners = false;
 
-            brightness.enable_ddcutil = true;
-
-            desktop_widgets.enabled = false;
-
-            dock.enabled = false;
-
-            idle = {
-              pre_action_fade_seconds = 2;
-              behavior = {
-                lock = {
-                  enabled = true;
-                  action = "lock";
-                  timeout = 120;
-                };
-                screen-off = {
-                  enabled = true;
-                  action = "screen_off";
-                  timeout = 180;
-                };
-                suspend = {
-                  enabled = true;
-                  action = "lock_and_suspend";
-                  timeout = 300;
+                dead_zone.actions = {
+                  scroll_up = "workspace-switch prev";
+                  scroll_down = "workspace-switch next";
                 };
               };
-            };
 
-            location = {
-              auto_locate = false;
-              address = "Krakow, PL";
-            };
+              backdrop.enabled = true;
 
-            nightlight.enabled = true;
+              brightness.enable_ddcutil = true;
 
-            notification = {
-              enable_daemon = true;
-              filter_order = [
-                "teams"
-                "telegram"
-              ];
-              filter = {
-                teams = {
-                  enabled = true;
-                  match = "teams-for-linux";
-                  allow_permanent = true;
-                  override_duration = 28800000; # 8h
-                };
-                telegram = {
-                  enabled = true;
-                  match = "org.telegram.desktop";
-                  allow_permanent = true;
-                  override_duration = 28800000; # 8h
+              desktop_widgets.enabled = false;
+
+              dock.enabled = false;
+
+              idle = {
+                pre_action_fade_seconds = 2;
+                behavior = {
+                  lock = {
+                    enabled = true;
+                    action = "lock";
+                    timeout = 120;
+                  };
+                  screen-off = {
+                    enabled = true;
+                    action = "screen_off";
+                    timeout = 180;
+                  };
+                  suspend = {
+                    enabled = true;
+                    action = "lock_and_suspend";
+                    timeout = 300;
+                  };
                 };
               };
-            };
 
-            theme = {
-              mode = self.theme.polarity;
-              source = "builtin";
-              builtin = self.theme.capitalizedName;
+              location = {
+                auto_locate = false;
+                address = "Krakow, PL";
+              };
 
-              templates = {
-                enable_builtin_templates = true;
-                builtin_ids = [
-                  "gtk3"
-                  "gtk4"
-                  "qt"
+              nightlight.enabled = true;
+
+              notification = {
+                enable_daemon = true;
+                filter_order = [
+                  "teams"
+                  "telegram"
                 ];
-                enable_community_templates = true;
-                community_ids = [ ];
-                user.supersonic = {
-                  input_path = "$XDG_CONFIG_HOME/noctalia/templates/supersonic.toml";
-                  output_path = "$XDG_CONFIG_HOME/supersonic/themes/noctalia.toml";
+                filter = {
+                  teams = {
+                    enabled = true;
+                    match = "teams-for-linux";
+                    allow_permanent = true;
+                    override_duration = 28800000; # 8h
+                  };
+                  telegram = {
+                    enabled = true;
+                    match = "org.telegram.desktop";
+                    allow_permanent = true;
+                    override_duration = 28800000; # 8h
+                  };
                 };
               };
-            };
 
-            wallpaper = {
-              directory = "${inputs.wallpapers}";
-              per_monitor_directories = true;
-              transition = [ "honeycomb" ];
-              transition_duration = 1500;
-              transition_on_startup = true;
-              edge_smoothness = 0;
-              automation = {
-                enabled = true;
-                interval_seconds = 900;
-                order = "random";
+              theme = {
+                mode = self.theme.polarity;
+                source = "builtin";
+                builtin = self.theme.capitalizedName;
+
+                templates = {
+                  enable_builtin_templates = true;
+                  builtin_ids = [
+                    "gtk3"
+                    "gtk4"
+                    "qt"
+                  ];
+                  enable_community_templates = true;
+                  community_ids = [ ];
+                  user.supersonic = {
+                    input_path = "$XDG_CONFIG_HOME/noctalia/templates/supersonic.toml";
+                    output_path = "$XDG_CONFIG_HOME/supersonic/themes/noctalia.toml";
+                  };
+                };
               };
-            };
 
-            plugins = {
-              auto_update = "all";
-              enabled = [
-                "ahmedhossamdev/sticky-notes"
-                "ajgon/todo"
-              ]
-              ++ cfg.extraPlugins;
-            };
+              wallpaper = {
+                directory = "${inputs.wallpapers}";
+                per_monitor_directories = true;
+                transition = [ "honeycomb" ];
+                transition_duration = 1500;
+                transition_on_startup = true;
+                edge_smoothness = 0;
+                automation = {
+                  enabled = true;
+                  interval_seconds = 900;
+                  order = "random";
+                };
+              };
 
-            # username and password (or password_file) are set in Settings → Plugins
-            plugin_settings."ajgon/todo" = {
-              host = "https://davis.ajgon.casa/dav/";
-              username = "ajgon";
-              password_file = config.sops.secrets."features/home/noctalia-shell/todo/caldavPassword".path;
-            };
-          } cfg.extraSettings;
+              plugins = {
+                auto_update = "all";
+                enabled = [
+                  "ahmedhossamdev/sticky-notes"
+                  "ajgon/todo"
+                ]
+                ++ cfg.extraPlugins;
+              };
+
+              # username and password (or password_file) are set in Settings → Plugins
+              plugin_settings."ajgon/todo" = {
+                host = "https://davis.ajgon.casa/dav/";
+                username = "ajgon";
+                password_file = config.sops.secrets."features/home/noctalia-shell/todo/caldavPassword".path;
+              };
+            }
+            // lib.optionalAttrs (cfg.hooks != { }) { inherit (cfg) hooks; }
+          ) cfg.extraSettings;
         };
       };
     };

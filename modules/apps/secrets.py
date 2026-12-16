@@ -1,4 +1,4 @@
-"""Render per-host sops files from KeePassXC and push them to the hosts.
+"""Render per-host sops files from KeePassXC and push them to the hosts (over ssh, or locally on the host itself).
 
 Nothing secret ever lives in the repo. KeePassXC is the source of truth, laid out as:
 
@@ -318,10 +318,21 @@ def cmd_push(args):
     for host in args.hosts:
         print(f"== {host}", file=sys.stderr)
         man, encrypted = render(db, host)
-        target = args.target or "{}@{}".format(
-            nix_eval(f"nixosConfigurations.{host}.config.features.nixos.user.name", raw=True),
-            nix_eval(f"deploy.nodes.{host}.hostname", raw=True),
+        # hosts without an ssh server (features.nixos.ssh.server.enable = false) push from the machine itself
+        local = not args.target and host == os.uname().nodename
+        target = (
+            "localhost"
+            if local
+            else args.target
+            or "{}@{}".format(
+                nix_eval(f"nixosConfigurations.{host}.config.features.nixos.user.name", raw=True),
+                nix_eval(f"hostnames.{host}", raw=True),
+            )
         )
+
+        def on_host(command, tty=False, target=target, local=local):
+            return ["sh", "-c", command] if local else ["ssh", *(["-t"] if tty else []), target, command]
+
         installs = [(man["file"], encrypted)]
         if man["ageKeyFile"]:
             # hosts installed before the identity existed (or rotated since) get it here
@@ -329,13 +340,13 @@ def cmd_push(args):
         script = "rc=0"
         for dest, data in installs:
             # through a user-owned temp file (0600, mktemp): sudo may need the terminal for its password
-            tmp = run(["ssh", target, 'f=$(mktemp) && cat >"$f" && echo "$f"'], data=data).stdout.decode().strip()
+            tmp = run(on_host('f=$(mktemp) && cat >"$f" && echo "$f"'), data=data).stdout.decode().strip()
             dest, tmp = shlex.quote(dest), shlex.quote(tmp)
             script += f"; install -D -m 0440 -o root -g wheel {tmp} {dest} || rc=1; rm -f {tmp}"
         script += "; [ $rc -eq 0 ] || exit $rc"
         if args.apply:
             script += "; /run/current-system/activate >/dev/null"
-        install = subprocess.run(["ssh", "-t", target, f"sudo sh -c {shlex.quote(script)}"], check=False)
+        install = subprocess.run(on_host(f"sudo sh -c {shlex.quote(script)}", tty=True), check=False)
         if install.returncode != 0:
             die(f"installing {man['file']} on {target} failed")
         if args.apply:
@@ -346,7 +357,7 @@ def cmd_push(args):
                 "systemctl --user list-dependencies --reverse --plain sops-nix.service | tail -n +2 "
                 "| grep -o '[^ ]*\\.service$' | xargs -r systemctl --user restart"
             )
-            run(["ssh", target, refresh])
+            run(on_host(refresh))
             print(f"{host}: secrets updated, restart services that read them at startup", file=sys.stderr)
         else:
             print(f"{host}: {man['file']} replaced, used from the next activation on (or --apply)", file=sys.stderr)
@@ -509,9 +520,11 @@ def main():
     p.add_argument("hosts", nargs="*", help="default: all hosts (also reports unused shared entries)")
     p.set_defaults(func=cmd_check)
 
-    p = sub.add_parser("push", help="render the hosts' secrets files and install them over ssh")
+    p = sub.add_parser("push", help="render the hosts' secrets files and install them over ssh (or locally)")
     p.add_argument("--apply", action="store_true", help="re-run activation so sops-nix decrypts the new file now")
-    p.add_argument("--target", help="ssh destination, default <user>@<deployHostname>")
+    p.add_argument(
+        "--target", help="ssh destination, default <user>@<deployHostname>; none for the machine you run it on"
+    )
     p.add_argument("hosts", nargs="+")
     p.set_defaults(func=cmd_push)
 

@@ -14,7 +14,7 @@ if [[ ! -v $cabundle || -z ${!cabundle} ]]; then
 fi
 
 if (( $# != 2 )); then
-  IP="$(nix eval --raw ".#deploy.nodes.${MACHINE}.hostname")"
+  IP="$(nix eval --raw ".#hostnames.${MACHINE}")"
 else
   IP="$2"
 fi

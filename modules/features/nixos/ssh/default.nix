@@ -14,11 +14,19 @@ _: {
           };
           description = "Per user list of authorized keys";
         };
+        server.enable = lib.mkOption {
+          type = lib.types.bool;
+          default = true;
+          description = ''
+            Run sshd. Without it the host is managed only from itself: `nh os switch`, autoUpgrade, and
+            `nix run .#secrets -- push <host>` run on the host.
+          '';
+        };
       };
 
       config = {
         services.openssh = {
-          enable = true;
+          inherit (cfg.server) enable;
           startWhenNeeded = false;
           openFirewall = true;
           settings = {
