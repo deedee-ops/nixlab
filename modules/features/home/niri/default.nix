@@ -586,6 +586,19 @@
                   match = _: {
                     props = {
                       app-id = "org.keepassxc.KeePassXC";
+                      title = "Access Request";
+                    };
+                  };
+                  open-floating = true;
+                  open-focused = true;
+                  baba-is-float = false;
+                };
+              }
+              {
+                window-rule = {
+                  match = _: {
+                    props = {
+                      app-id = "org.keepassxc.KeePassXC";
                     };
                   };
                   block-out-from = "screen-capture";
