@@ -7,6 +7,24 @@ _: {
     {
       options.features.nixos.disks = with lib; {
         enable = mkEnableOption "disks setup and partitioning";
+        encryption = {
+          enable = mkOption {
+            type = types.bool;
+            default = false;
+            description = ''
+              LUKS2 full disk encryption of the system disk (ext4 only): one LUKS2 volume holding the LVM, with root
+              and swap as logical volumes, so a single unlock covers both and hibernation resumes from encrypted
+              swap. The passphrase comes from KeePassXC `<host>/diskPassword` (`nix run .#bootstrap`). The initrd
+              tries every enrolled LUKS2 token (TPM2 + PIN, FIDO2) before it falls back to the passphrase.
+            '';
+          };
+        };
+        espSize = mkOption {
+          type = types.str;
+          default = "512M";
+          description = "Size of the EFI system partition. lanzaboote keeps a kernel and initrd per generation there.";
+          example = "1G";
+        };
         filesystem = lib.mkOption {
           type = lib.types.nullOr (
             lib.types.enum [
@@ -140,6 +158,10 @@ _: {
             message = "`hostId` is required for zfs";
           }
           {
+            assertion = !cfg.encryption.enable || (cfg.filesystem == "ext4" && !cfg.legacyThinPool);
+            message = "`encryption` supports only the ext4 (LVM) layout without `legacyThinPool`";
+          }
+          {
             assertion = cfg.filesystem == "zfs" || cfg.cacheDiskDev == null;
             message = "`cacheDiskDev` cannot be set for global filesystem different than zfs";
           }
@@ -181,6 +203,9 @@ _: {
 
         networking.hostId = cfg.hostId;
 
+        # the passphrase fallback is typed in the initrd, with the console keymap only when set up that early
+        console.earlySetup = lib.mkIf cfg.encryption.enable true;
+
         disko.devices = {
           disk = {
             system = {
@@ -197,7 +222,7 @@ _: {
                   };
                   esp = {
                     name = "ESP";
-                    size = "512M";
+                    size = cfg.espSize;
                     type = "EF00";
                     content = {
                       type = "filesystem";
@@ -206,7 +231,7 @@ _: {
                       mountOptions = [ "umask=0077" ];
                     };
                   };
-                  swap = lib.mkIf (cfg.swapSize != null) {
+                  swap = lib.mkIf (cfg.swapSize != null && !cfg.encryption.enable) {
                     size = "100%";
                     content = {
                       type = "swap"; # this also takes care of fstab entry so you don't need to configure `swapDevices` separately
@@ -216,13 +241,32 @@ _: {
                   };
                 }
                 // lib.optionalAttrs (cfg.filesystem == "ext4") {
-                  root = {
-                    content = {
-                      type = "lvm_pv";
-                      vg = "rpool";
-                    };
-                  }
-                  // lib.optionalAttrs (cfg.swapSize != null) { end = "-${cfg.swapSize}"; };
+                  root =
+                    let
+                      pv = {
+                        type = "lvm_pv";
+                        vg = "rpool";
+                      };
+                    in
+                    if cfg.encryption.enable then
+                      {
+                        content = {
+                          type = "luks";
+                          name = "cryptroot";
+                          # uploaded to the installer's tmpfs by nixos-anywhere --disk-encryption-keys (bootstrap.sh)
+                          passwordFile = "/tmp/disk.key";
+                          settings = {
+                            allowDiscards = true;
+                            bypassWorkqueues = true; # NVMe: dm-crypt workqueues only add latency
+                          };
+                          content = pv;
+                        };
+                      }
+                    else
+                      {
+                        content = pv;
+                      }
+                      // lib.optionalAttrs (cfg.swapSize != null) { end = "-${cfg.swapSize}"; };
                 }
                 // lib.optionalAttrs (cfg.filesystem == "btrfs") {
                   root = {
@@ -353,6 +397,16 @@ _: {
                     persist = {
                       size = "100%FREE";
                       inherit content;
+                    };
+                  }
+                  // lib.optionalAttrs (cfg.encryption.enable && cfg.swapSize != null) {
+                    swap = {
+                      size = cfg.swapSize;
+                      content = {
+                        type = "swap";
+                        discardPolicy = "both";
+                        resumeDevice = true;
+                      };
                     };
                   };
             };

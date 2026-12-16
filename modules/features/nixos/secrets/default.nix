@@ -95,6 +95,7 @@ _: {
 
         features.nixos.secrets.manifest = {
           inherit (cfg) ageKeyFile file useShared;
+          diskPassword = config.features.nixos.disks.encryption.enable;
           keys = lib.unique (
             lib.sort lib.lessThan (
               keysOf config.sops.secrets

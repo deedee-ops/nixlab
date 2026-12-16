@@ -25,8 +25,14 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# host keys + the host's secrets file, rendered from KeePassXC; temp dir is private (mktemp -d is 0700)
-secrets bootstrap "${MACHINE}" "${temp}"
+# host keys + the host's secrets file, rendered from KeePassXC; temp dir is private (mktemp -d is 0700).
+# The LUKS passphrase (encrypted hosts only) stays outside the extra files: it goes to the installer's tmpfs, at the
+# path features-nixos-disks gives disko as passwordFile.
+secrets bootstrap --disk-key "${temp}/disk.key" "${MACHINE}" "${temp}/root"
+disk_key=()
+if [[ -e "${temp}/disk.key" ]]; then
+  disk_key=(--disk-encryption-keys /tmp/disk.key "${temp}/disk.key")
+fi
 
 # nixos-anywhere points the installer at the machine's substituters (nix.ajgon.casa), which is signed by the
 # homelab CA the stock installer doesn't trust. Kexec first (no-op if the target already runs an installer),
@@ -38,4 +44,5 @@ ssh -o UserKnownHostsFile=/dev/null -o StrictHostKeyChecking=no "root@${IP}" \
   'mkdir -p "$HOME/.config/nix" && cat > "$HOME/.config/nix/ca-bundle.crt" &&
    echo "ssl-cert-file = $HOME/.config/nix/ca-bundle.crt" >> "$HOME/.config/nix/nix.conf"' <"${!cabundle}"
 
-nixos-anywhere --phases disko,install,reboot --disko-mode disko --extra-files "${temp}" --flake ".#${MACHINE}" "root@${IP}"
+nixos-anywhere --phases disko,install,reboot --disko-mode disko "${disk_key[@]}" --extra-files "${temp}/root" \
+  --flake ".#${MACHINE}" "root@${IP}"
