@@ -6,8 +6,37 @@ _: {
       lib,
       ...
     }:
+    let
+      # Once AddKeysToAgent has loaded a security key, ssh-agent signs with it and asks for the touch through
+      # SSH_ASKPASS (with SSH_ASKPASS_PROMPT=none), the only way it has without a terminal; ssh-agent kills it once
+      # touched. Anything wanting an answer (ssh-add -c confirmations, passphrases) is refused.
+      touchNotify = pkgs.writeShellApplication {
+        name = "ssh-askpass-touch-notify";
+        runtimeInputs = [
+          pkgs.coreutils
+          pkgs.glib
+          pkgs.libnotify
+        ];
+        text = ''
+          [ "''${SSH_ASKPASS_PROMPT:-}" = none ] || exit 1
+          id="$(notify-send --print-id --app-name=ssh --icon=dialog-password --urgency=critical \
+            "Touch the security key" "$1")"
+          close() {
+            kill "''${sleeper:-}" 2>/dev/null || true
+            gdbus call --session --dest org.freedesktop.Notifications --object-path /org/freedesktop/Notifications \
+              --method org.freedesktop.Notifications.CloseNotification "$id" >/dev/null || true
+            exit 0
+          }
+          trap close TERM INT
+          # the security key gives up waiting for a touch long before this
+          sleep 60 &
+          sleeper=$!
+          wait
+          close
+        '';
+      };
+    in
     {
-
       config = {
         sops.secrets."features/home/ssh/privateKey" = { };
 
@@ -48,6 +77,11 @@ _: {
         services.ssh-agent = {
           enable = true;
         };
+        # REQUIRE=force: the agent's environment has no DISPLAY/WAYLAND_DISPLAY, which ssh wants before using askpass
+        systemd.user.services.ssh-agent.Service.Environment = [
+          "SSH_ASKPASS=${lib.getExe touchNotify}"
+          "SSH_ASKPASS_REQUIRE=force"
+        ];
 
         home = {
           activation = {
