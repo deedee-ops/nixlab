@@ -94,7 +94,10 @@
             };
 
           noctalia-shell = {
-            extraSettings = builtins.fromTOML (builtins.readFile ./noctalia.toml);
+            # its idle and session-menu suspend runs `systemctl suspend` unless overridden; follow the lid action
+            extraSettings = lib.recursiveUpdate (builtins.fromTOML (builtins.readFile ./noctalia.toml)) {
+              shell.session.power.suspend = "systemctl ${config.services.logind.settings.Login.HandleLidSwitch}";
+            };
             extraPlugins = [ "davemhammer/tailscale" ];
           };
         };

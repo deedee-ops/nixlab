@@ -2,7 +2,10 @@ _: {
   flake.nixosModules.hosts-liadtop-devices =
     { lib, ... }:
     let
-      lidAction = "suspend"; # suspend or suspend-then-hibernate
+      # suspend or suspend-then-hibernate. Hibernating needs the encrypted swap (features.nixos.disks.encryption):
+      # the image holds RAM, disk key included. It bounds how long the key sits in RAM and the time spent in s2idle,
+      # whose resume sometimes kills amdgpu (amdgpu-resume-guard in hardware-zenbook-14).
+      lidAction = "suspend-then-hibernate";
     in
     {
       hardware = {
