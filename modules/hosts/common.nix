@@ -60,6 +60,9 @@
         # Moonlander: hidraw access for WebHID (Oryx, typ.ing) and Keymapp
         hardware.keyboard.zsa.enable = true;
 
+        # YubiKey PIV (age-plugin-yubikey, kdbx-breakglass app)
+        services.pcscd.enable = true;
+
         features.nixos = {
           home-manager.modules = [
             self.homeModules.features-home-console
