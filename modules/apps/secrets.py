@@ -9,6 +9,8 @@ Nothing secret ever lives in the repo. KeePassXC is the source of truth, laid ou
                                         features.nixos.secrets.ageKeyFile (root:wheel 0440)
       <host>/bootstrap/<any title>      files copied by nixos-anywhere on install;
                                         custom attributes "path" (absolute) and "mode" (octal, default 0600)
+      <host>/diskPassword               LUKS passphrase of hosts with features.nixos.disks.encryption; only
+                                        `bootstrap --disk-key` reads it (the installer's tmpfs, never the disk)
 
 A sops key path like features/home/git/extraConfig is a group per segment, the last one being the entry title.
 The value is the entry's single attachment if it has one (multi-line files), its password otherwise.
@@ -217,6 +219,13 @@ def age_identity(db, host):
     return entry.value(f"{host}/ageKey").strip() + "\n"
 
 
+def disk_password(db, host):
+    entry = db.groups.get(host, Group()).entries.get("diskPassword")
+    if entry is None:
+        die(f"no {host}/diskPassword entry (the host has features.nixos.disks.encryption)")
+    return entry.value(f"{host}/diskPassword").rstrip("\n")
+
+
 def recipient(db, host, man):
     """age recipient matching the key the host decrypts with."""
     if man["ageKeyFile"]:
@@ -284,9 +293,14 @@ def cmd_check(args):
             else:
                 source, failed = "MISSING", True
             print(f"  {source:>10}  {key}")
+        if man["diskPassword"]:
+            present = host_group.entries.get("diskPassword") is not None
+            failed = failed or not present
+            print(f"  {host if present else 'MISSING':>10}  diskPassword")
         for key, _ in host_group.walk():
-            if key not in man["keys"] and not key.startswith("bootstrap/") and key != "ageKey":
-                print(f"  {'unused':>10}  {host}/{key}")
+            if key in ("ageKey", "diskPassword") or key in man["keys"] or key.startswith("bootstrap/"):
+                continue
+            print(f"  {'unused':>10}  {host}/{key}")
         try:
             r = recipient(db, host, man)
             print(f"  {'recipient':>10}  {r if len(r) < 80 else r[:20] + '…' + r[-8:]}")
@@ -342,6 +356,12 @@ def cmd_bootstrap(args):
     """Write the bootstrap files and the encrypted secrets file into a directory for nixos-anywhere."""
     db = load_kdbx()
     man, encrypted = render(db, args.host)
+    if man["diskPassword"]:
+        if not args.disk_key:
+            die(f"{args.host} has disk encryption, pass --disk-key FILE (outside DIR: it must not reach the disk)")
+        fd = os.open(args.disk_key, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w") as fh:
+            fh.write(disk_password(db, args.host))
     out = Path(args.dir)
     files = bootstrap_files(db, args.host) + [(man["file"], 0o440, None)]
     if man["ageKeyFile"]:
@@ -496,6 +516,7 @@ def main():
     p.set_defaults(func=cmd_push)
 
     p = sub.add_parser("bootstrap", help="write bootstrap files + secrets file into DIR for nixos-anywhere")
+    p.add_argument("--disk-key", help="write the LUKS passphrase here when the host encrypts its disk")
     p.add_argument("host")
     p.add_argument("dir")
     p.set_defaults(func=cmd_bootstrap)

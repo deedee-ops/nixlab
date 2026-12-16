@@ -15,7 +15,7 @@
 
         self.nixosModules.hosts-common-desktop
 
-        self.nixosModules.features-nixos-grub
+        self.nixosModules.features-nixos-secure-boot
         self.nixosModules.features-nixos-tailscale
       ];
 
@@ -23,12 +23,12 @@
         nixos = {
           disks = {
             enable = true;
+            encryption.enable = true;
+            espSize = "1G";
             filesystem = "ext4";
             swapSize = "24G";
             systemDiskDevs = [ "/dev/nvme0n1" ];
           };
-
-          grub.mode = "uefi";
 
           tailscale.acceptRoutes = true;
         };
