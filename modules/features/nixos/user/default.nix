@@ -30,7 +30,6 @@ _: {
           description = "${cfg.name}";
           extraGroups = [
             "dialout"
-            "input"
             "networkmanager"
             "render"
             "video"
@@ -40,10 +39,10 @@ _: {
           hashedPasswordFile = config.sops.secrets."features/nixos/user/hashedPassword".path;
         };
 
-        nix.settings = {
-          allowed-users = [ cfg.name ];
-          trusted-users = [ cfg.name ];
-        };
+        # not trusted-users: a trusted user is root to the nix-daemon (unsigned paths, its own substituters and
+        # keys, post-build-hook), so any process of the user could slip a path into the next system build.
+        # Deploys build on the target instead (remoteBuild), which needs no trust.
+        nix.settings.allowed-users = [ cfg.name ];
 
         programs.zsh = {
           enable = true;

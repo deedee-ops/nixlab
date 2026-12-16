@@ -4,6 +4,7 @@
     {
       config,
       lib,
+      osConfig ? null,
       pkgs,
       ...
     }:
@@ -67,6 +68,11 @@
                   "-v ${builtins.concatStringsSep " -v " cfg.extraMounts}"
                 else
                   "";
+              # rootless Docker maps container root to the user and uid 1000 (the image's user) to a subuid that
+              # can't write the mounts; as root claude refuses --dangerously-skip-permissions unless IS_SANDBOX is set
+              rootlessArgs = lib.optionalString (
+                osConfig != null && osConfig.features.nixos.docker.rootless
+              ) "--user 0:0 -e IS_SANDBOX=1";
               defaultContext =
                 if cfg.defaultContext != null then
                   "-v ${pkgs.writeText "CLAUDE.md" cfg.defaultContext}:/home/ubuntu/CLAUDE.md:ro"
@@ -93,7 +99,7 @@
 
                   docker pull registry.ajgon.casa/tools/claude
                   docker run --rm -it \
-                             ${extraMounts} ${defaultContext} ${cfg.extraArgs} \
+                             ${rootlessArgs} ${extraMounts} ${defaultContext} ${cfg.extraArgs} \
                              -v "${config.xdg.configHome}/claude:/home/ubuntu/.config/claude" \
                              -v "$(pwd):$(pwd)" \
                              -v "$CFGDIR/kube:/home/ubuntu/.config/kube" \

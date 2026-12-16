@@ -11,6 +11,9 @@
 
       features = {
         nixos = {
+          # passwordless sudo makes the docker group no extra privilege here; kind/dind tests want the root daemon
+          docker.rootless = false;
+
           disks = {
             enable = true;
             filesystem = "ext4";

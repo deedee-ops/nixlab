@@ -30,6 +30,15 @@
             systemDiskDevs = [ "/dev/nvme0n1" ];
           };
 
+          # a laptop is managed from itself; nothing to listen for on hotel Wi-Fi
+          ssh.server.enable = false;
+
+          # home Wi-Fi (Home VLAN) and the tailnet, not every network the laptop joins
+          kdeconnect = {
+            allowedSources = [ "192.168.2.0/24" ];
+            allowedInterfaces = [ "tailscale0" ];
+          };
+
           tailscale.acceptRoutes = true;
         };
       };
@@ -56,6 +65,9 @@
 
       home-manager.users."${primaryUser}" = {
         features.home = {
+          # the laptop sleeps a few minutes after locking; a short break shouldn't cost a master password
+          keepassxc.lockAfterScreenLock = 30;
+
           freerdp.windowsHosts.w10vm = {
             host = "windows.internal";
             username = primaryUser;
