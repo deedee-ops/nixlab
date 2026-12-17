@@ -29,6 +29,27 @@
         esac
         exec env MOZ_APP_REMOTINGNAME=youtube ${lib.getExe firefoxPkg} -P youtube --name youtube "$url"
       '';
+      baseSearch = {
+        force = true;
+        default = "searxng";
+        privateDefault = "searxng";
+        order = [ "searxng" ];
+        engines = {
+          "searxng" = {
+            urls = [
+              {
+                template = "https://search.ajgon.casa/";
+                params = [
+                  {
+                    name = "q";
+                    value = "{searchTerms}";
+                  }
+                ];
+              }
+            ];
+          };
+        };
+      };
       baseSettings =
         lib.optionalAttrs (gpu != null) {
           # hardware accelerated video decoding
@@ -245,6 +266,7 @@
 
           profiles = {
             youtube = {
+              search = baseSearch;
               settings = baseSettings // {
                 # tracking
                 "media.peerconnection.enabled" = false;
@@ -255,6 +277,7 @@
 
               extensions = {
                 packages = [
+                  addons.youtube-high-definition
                   addons.ublock-origin
                   addons.sponsorblock
                 ];
@@ -265,27 +288,7 @@
               name = "youtube";
             };
             default = {
-              search = {
-                force = true;
-                default = "searxng";
-                privateDefault = "searxng";
-                order = [ "searxng" ];
-                engines = {
-                  "searxng" = {
-                    urls = [
-                      {
-                        template = "https://search.ajgon.casa/";
-                        params = [
-                          {
-                            name = "q";
-                            value = "{searchTerms}";
-                          }
-                        ];
-                      }
-                    ];
-                  };
-                };
-              };
+              search = baseSearch;
               settings = baseSettings // {
                 # containers
                 "privacy.userContext.enabled" = true;
