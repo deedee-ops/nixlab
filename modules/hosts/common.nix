@@ -93,13 +93,6 @@
 
             dosbox.savePath = "/home/${user}/Sync/retrosaves/dosbox-x";
 
-            # .stignore isn't synced, every device needs its own copy
-            syncthing.ignores.workspace = [
-              "(?d).DS_Store"
-              "*.tfvars"
-              "*.tfvars.*"
-            ];
-
             gnupg.pinentryPackage = pkgs.pinentry-qt;
 
             niri = {
