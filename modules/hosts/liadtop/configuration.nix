@@ -68,11 +68,6 @@
           # the laptop sleeps a few minutes after locking; a short break shouldn't cost a master password
           keepassxc.lockAfterScreenLock = 30;
 
-          freerdp.windowsHosts.w10vm = {
-            host = "windows.internal";
-            username = primaryUser;
-          };
-
           # Same monitors as dexter (left XV273K, right XV275K), matched by make/model/serial because USB-C
           # connector names depend on the port used. Named workspaces open on the last display and niri moves
           # them back to it whenever it reconnects; without monitors everything stays on eDP-1.
