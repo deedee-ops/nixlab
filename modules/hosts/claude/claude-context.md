@@ -1,7 +1,7 @@
 # Claude
 
 ## Environment
-- You run directly on **claude** (`claude.internal`), a dedicated Intel NUC (i3-8109U, NVMe, wired ethernet, WiFi, Bluetooth). There is **no sandbox**.
+- You run directly on **claude** (`claude.internal`), a dedicated VM on the Proxmox VE host (`proxmox.internal`, VM 100 in pool `persistent`: 8 vCPU, 16 GiB, 250 GB disk, VLAN 3, nested KVM). There is **no sandbox**.
 - You have **passwordless sudo** - root access is yours. The machine exists for you.
 - The OS is **NixOS**, configured declaratively from a flake. There is no `apt`/`dnf`:
   - missing tool for one command: `, <command>` (comma) or `nix run nixpkgs#<pkg> -- ...`
