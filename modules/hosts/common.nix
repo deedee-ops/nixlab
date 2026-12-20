@@ -72,6 +72,7 @@
 
             self.homeModules.features-home-dosbox
             self.homeModules.features-home-frpc
+            self.homeModules.features-home-talos
           ];
 
           system.trustedRootCertificates = [ (builtins.readFile ../../assets/ca-work.crt) ];
