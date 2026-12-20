@@ -4,7 +4,7 @@
     { config, ... }:
     {
       imports = [
-        self.nixosModules.hardware-nuc-8i3beh
+        self.nixosModules.hardware-qemu-guest
 
         self.nixosModules.features-nixos-networking
       ];
@@ -17,9 +17,9 @@
           disks = {
             enable = true;
             filesystem = "ext4";
-            legacyThinPool = true; # TODO: drop on reinstall
             swapSize = "8G";
-            systemDiskDevs = [ "/dev/nvme0n1" ];
+            # PVE scsi0 (virtio-scsi-single), stable across controller changes
+            systemDiskDevs = [ "/dev/disk/by-id/scsi-0QEMU_QEMU_HARDDISK_drive-scsi0" ];
           };
 
           # the box is fully controlled by an agent, so it must never receive shared secrets: every secret its
@@ -51,7 +51,17 @@
         efi.canTouchEfiVariables = true;
       };
 
-      hardware.bluetooth.enable = true;
+      # VM 100 on PVE (home-ops pve_vm), MAC fixed there; keeps the NUC's interface name so the agent's scripts
+      # and notes still apply
+      systemd.network.links."10-eno1" = {
+        matchConfig.PermanentMACAddress = "02:00:c0:a8:03:14";
+        linkConfig.Name = "eno1";
+      };
+
+      services = {
+        fstrim.enable = true;
+        qemuGuest.enable = true;
+      };
 
       home-manager.users.${config.features.nixos.user.name} = {
         features.home = {
