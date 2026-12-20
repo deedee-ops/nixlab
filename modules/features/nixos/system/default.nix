@@ -30,6 +30,14 @@
               description = "Extra packages to be installed globally on the system.";
               default = [ ];
             };
+            homelabCache = lib.mkOption {
+              type = lib.types.bool;
+              description = ''
+                Substitute from the homelab cache (nix.ajgon.casa, LAN only) as nix-settings.nix says. Off: only
+                cache.nixos.org, for hosts that can't (or shouldn't) reach the homelab.
+              '';
+              default = false;
+            };
             trustedRootCertificates = lib.mkOption {
               type = lib.types.listOf lib.types.str;
               description = "A list of trusted root certificates in PEM format.";
@@ -80,7 +88,13 @@
             # substituters/trusted-public-keys with cache.nixos.org, and list
             # options merge by concatenation - so plain values would be appended
             # instead of replacing them. mkForce makes nixSettings authoritative.
-            // lib.mapAttrs (_: value: if lib.isList value then lib.mkForce value else value) nixSettings;
+            // lib.mapAttrs (_: value: if lib.isList value then lib.mkForce value else value) (
+              nixSettings
+              // lib.optionalAttrs (!cfg.homelabCache) {
+                substituters = [ "https://cache.nixos.org" ];
+                trusted-public-keys = [ "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY=" ];
+              }
+            );
           };
 
           nixpkgs.config.allowUnfree = true;
