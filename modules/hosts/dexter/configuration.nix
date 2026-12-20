@@ -11,7 +11,6 @@
         self.nixosModules.features-nixos-gaming
         self.nixosModules.features-nixos-grub
         self.nixosModules.features-nixos-networking
-        self.nixosModules.features-nixos-vms
       ];
 
       features = {
@@ -35,14 +34,6 @@
               name = "enp89s0";
               bridge = true;
               bridgeMAC = "02:00:c0:a8:02:c8";
-            };
-          };
-
-          vms = {
-            username = config.features.nixos.user.name;
-            dataFS = {
-              device = "/dev/disk/by-id/nvme-Patriot_Scorch_M2_288E079211DE06830897";
-              fsType = "xfs";
             };
           };
         };
