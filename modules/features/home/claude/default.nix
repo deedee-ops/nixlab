@@ -13,6 +13,11 @@
     in
     {
       options.features.home.claude = {
+        container = lib.mkOption {
+          type = lib.types.bool;
+          description = "Provide the dockerised Claude Code (`claude` alias) with the read-only cluster configs.";
+          default = true;
+        };
         defaultContext = lib.mkOption {
           type = lib.types.nullOr lib.types.str;
           default = null;
@@ -44,15 +49,17 @@
           };
         in
         {
-          sops.secrets = {
+          sops.secrets = lib.mkIf cfg.container {
             "features/home/claude/configs/kubeconfig" = { };
             "features/home/claude/configs/talosconfig" = { };
           };
 
           home = {
-            activation.claude-config = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-              run ln -sfT ${config.home.homeDirectory}/Sync/sync/claude ${config.xdg.configHome}/claude || true
-            '';
+            activation = lib.mkIf cfg.container {
+              claude-config = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+                run ln -sfT ${config.home.homeDirectory}/Sync/sync/claude ${config.xdg.configHome}/claude || true
+              '';
+            };
 
             packages = lib.optionals cfg.includeDesktop [ claudePkg ];
           };
@@ -61,7 +68,7 @@
             lib.mkGuiStartupService { package = claudePkg; }
           );
 
-          home.shellAliases.claude =
+          home.shellAliases.claude = lib.mkIf cfg.container (
             let
               extraMounts =
                 if builtins.length cfg.extraMounts > 0 then
@@ -108,7 +115,8 @@
                              registry.ajgon.casa/tools/claude "$@"
                 '';
               }
-            );
+            )
+          );
         };
     };
 }
