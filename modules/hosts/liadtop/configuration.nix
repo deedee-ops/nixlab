@@ -21,6 +21,8 @@
 
       features = {
         nixos = {
+          system.homelabCache = true;
+
           disks = {
             enable = true;
             encryption.enable = true;

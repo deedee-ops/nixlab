@@ -15,6 +15,8 @@
 
       features = {
         nixos = {
+          system.homelabCache = true;
+
           disks = {
             enable = true;
             filesystem = "ext4";
