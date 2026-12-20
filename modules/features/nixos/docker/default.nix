@@ -11,6 +11,11 @@ _: {
     in
     {
       options.features.nixos.docker = {
+        enable = lib.mkOption {
+          type = lib.types.bool;
+          default = true;
+          description = "Install Docker (off where it can't run, e.g. inside an unprivileged nspawn container).";
+        };
         rootless = lib.mkOption {
           type = lib.types.bool;
           description = ''
@@ -26,7 +31,7 @@ _: {
           default = null;
         };
       };
-      config = {
+      config = lib.mkIf cfg.enable {
         assertions = [
           {
             assertion = !cfg.rootless || config.virtualisation.oci-containers.containers == { };

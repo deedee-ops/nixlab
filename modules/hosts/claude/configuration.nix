@@ -27,6 +27,7 @@
           home-manager.modules = [
             self.homeModules.features-home-bat
             self.homeModules.features-home-btop
+            self.homeModules.features-home-claude-remote-control
             self.homeModules.features-home-direnv
             self.homeModules.features-home-git
             self.homeModules.features-home-kubernetes

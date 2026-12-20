@@ -7,6 +7,12 @@ fi
 
 MACHINE="$1"
 
+container="CONTAINER_HOST_${MACHINE}"
+if [[ -v $container ]]; then
+  echo "'${MACHINE}' is a container, it comes with ${!container}"
+  exit 1
+fi
+
 cabundle="CA_BUNDLE_${MACHINE}"
 if [[ ! -v $cabundle || -z ${!cabundle} ]]; then
   echo "'${MACHINE}' is not a nixosConfiguration"

@@ -28,7 +28,7 @@ _: {
         services.openssh = {
           inherit (cfg.server) enable;
           startWhenNeeded = false;
-          openFirewall = true;
+          openFirewall = lib.mkDefault true;
           settings = {
             PermitRootLogin = lib.mkForce "no";
             PasswordAuthentication = false;
