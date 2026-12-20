@@ -81,13 +81,9 @@
 
         home-manager.users.${user} = {
           features.home = {
+            # homelab work happens on the claude host; the desktops keep only Claude Desktop
             claude = {
-              defaultContext = builtins.readFile ./claude-context-desktop.md;
-              extraMounts = [
-                "/home/${user}/Projects/home-ops:/home/ubuntu/home-ops"
-                # sensitive information
-                "/etc/NIXOS:/home/ubuntu/home-ops/opentofu/terraform.tfvars:ro"
-              ];
+              container = false;
               includeDesktop = true;
             };
 
