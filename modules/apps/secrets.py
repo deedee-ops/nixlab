@@ -17,6 +17,8 @@ The value is the entry's single attachment if it has one (multi-line files), its
 
 The host decrypts with its ageKey (or, with ageKeyFile = null, its SSH host key from the bootstrap entries); the
 recipient is derived from that entry, so KeePassXC is the only place a key lives.
+
+A container (hosts.<name>.container) gets its files through the host running it, into the container's root.
 """
 
 import argparse
@@ -315,49 +317,70 @@ def cmd_check(args):
 
 def cmd_push(args):
     db = load_kdbx()
+    containers = nix_eval("containerHosts")
     for host in args.hosts:
         print(f"== {host}", file=sys.stderr)
         man, encrypted = render(db, host)
+        # a container (hosts.<name>.container) gets its files from the host running it, straight into its root:
+        # without them it has no user password, so nothing in it could sudo yet
+        container = None if args.target else containers.get(host)
+        machine = container["host"] if container else host
         # hosts without an ssh server (features.nixos.ssh.server.enable = false) push from the machine itself
-        local = not args.target and host == os.uname().nodename
+        local = not args.target and machine == os.uname().nodename
         target = (
             "localhost"
             if local
             else args.target
             or "{}@{}".format(
-                nix_eval(f"nixosConfigurations.{host}.config.features.nixos.user.name", raw=True),
-                nix_eval(f"hostnames.{host}", raw=True),
+                nix_eval(f"nixosConfigurations.{machine}.config.features.nixos.user.name", raw=True),
+                nix_eval(f"hostnames.{machine}", raw=True),
             )
         )
 
         def on_host(command, tty=False, target=target, local=local):
             return ["sh", "-c", command] if local else ["ssh", *(["-t"] if tty else []), target, command]
 
+        if container:
+            # its user namespace starts at idBase: container root and wheel (gid 1) as the host sees them
+            root = shlex.quote(f"/var/lib/nixos-containers/{host}")
+            owner = f"-o {container['idBase']} -g {container['idBase'] + 1}"
+            # before the first start the tree isn't shifted yet, nspawn would shift these files a second time
+            script = f"[ -d {root}/etc ] || {{ echo 'start container@{host} first' >&2; exit 1; }}; rc=0"
+        else:
+            root, owner, script = "", "-o root -g wheel", "rc=0"
+
         installs = [(man["file"], encrypted)]
         if man["ageKeyFile"]:
             # hosts installed before the identity existed (or rotated since) get it here
             installs.append((man["ageKeyFile"], age_identity(db, host).encode()))
-        script = "rc=0"
         for dest, data in installs:
             # through a user-owned temp file (0600, mktemp): sudo may need the terminal for its password
             tmp = run(on_host('f=$(mktemp) && cat >"$f" && echo "$f"'), data=data).stdout.decode().strip()
-            dest, tmp = shlex.quote(dest), shlex.quote(tmp)
-            script += f"; install -D -m 0440 -o root -g wheel {tmp} {dest} || rc=1; rm -f {tmp}"
+            dest, tmp = root + shlex.quote(dest), shlex.quote(tmp)
+            if container:
+                script += f"; install -d -m 0755 {owner} $(dirname {dest}) || rc=1"
+            script += f"; install -D -m 0440 {owner} {tmp} {dest} || rc=1; rm -f {tmp}"
         script += "; [ $rc -eq 0 ] || exit $rc"
-        if args.apply:
+        # oneshot units that copy a secret elsewhere (init-kubeconfig, init-gnupg...) have finished long ago,
+        # restarting sops-nix doesn't propagate to them, so they keep serving the old copy until re-run
+        refresh = (
+            "systemctl --user restart sops-nix.service 2>/dev/null || exit 0; "
+            "systemctl --user list-dependencies --reverse --plain sops-nix.service | tail -n +2 "
+            "| grep -o '[^ ]*\\.service$' | xargs -r systemctl --user restart"
+        )
+        if args.apply and container:
+            user = nix_eval(f"nixosConfigurations.{host}.config.features.nixos.user.name", raw=True)
+            # activation inside, then the user's own manager there (through machined)
+            script += f"; nixos-container run {host} -- /run/current-system/activate >/dev/null"
+            script += f"; machinectl shell -q {user}@{host} /bin/sh -c {shlex.quote(refresh)} >/dev/null"
+        elif args.apply:
             script += "; /run/current-system/activate >/dev/null"
         install = subprocess.run(on_host(f"sudo sh -c {shlex.quote(script)}", tty=True), check=False)
         if install.returncode != 0:
-            die(f"installing {man['file']} on {target} failed")
+            die(f"installing {man['file']} for {host} on {target} failed")
         if args.apply:
-            # oneshot units that copy a secret elsewhere (init-kubeconfig, init-gnupg...) have finished long ago,
-            # restarting sops-nix doesn't propagate to them, so they keep serving the old copy until re-run
-            refresh = (
-                "systemctl --user restart sops-nix.service 2>/dev/null || exit 0; "
-                "systemctl --user list-dependencies --reverse --plain sops-nix.service | tail -n +2 "
-                "| grep -o '[^ ]*\\.service$' | xargs -r systemctl --user restart"
-            )
-            run(on_host(refresh))
+            if not container:
+                run(on_host(refresh))
             print(f"{host}: secrets updated, restart services that read them at startup", file=sys.stderr)
         else:
             print(f"{host}: {man['file']} replaced, used from the next activation on (or --apply)", file=sys.stderr)

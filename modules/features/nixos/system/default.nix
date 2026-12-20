@@ -108,8 +108,9 @@
 
           system = {
             activationScripts = {
-              symlink-bin-bash.text = ''
-                ln -s /run/current-system/sw/bin/bash /bin/bash 2>/dev/null || true
+              # after binsh: it turns /bin into a symlink to usr/bin and fails if the old /bin holds more than sh
+              symlink-bin-bash = lib.stringAfter [ "binsh" ] ''
+                ln -sfn /run/current-system/sw/bin/bash /usr/bin/bash
               '';
             };
 
@@ -123,6 +124,7 @@
       };
     features-nixos-core = {
       imports = [
+        self.nixosModules.features-nixos-containers
         self.nixosModules.features-nixos-disks
         self.nixosModules.features-nixos-docker
         self.nixosModules.features-nixos-home-manager

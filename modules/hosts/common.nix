@@ -103,8 +103,6 @@
             zsh.qrcp.port = qrcpPort;
           };
 
-          home.shellAliases.w = "ssh work";
-
           programs.ssh.settings = {
             # private
             "git.ajgon.casa" = {
@@ -142,15 +140,6 @@
               IdentitiesOnly = true;
               Port = 22;
               User = "ajgon";
-            };
-            work = {
-              ForwardAgent = false;
-              HostName = "192.168.2.210";
-              IdentitiesOnly = true;
-              Port = 22;
-              User = "ajgon";
-              StrictHostKeyChecking = false;
-              UserKnownHostsFile = "/dev/null";
             };
 
             # public

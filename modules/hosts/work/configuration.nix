@@ -1,5 +1,15 @@
-{ self, inputs, ... }:
 {
+  self,
+  inputs,
+  config,
+  ...
+}:
+let
+  inherit (config.hosts.work.container) localAddress;
+in
+{
+  # Work box: a systemd-nspawn container on liadtop (hosts.work.container, features-nixos-containers). It reaches only
+  # the internet and, through its VPN, the corporate network; the host reaches it over ssh and squid.
   flake.nixosModules.hosts-work-configuration =
     {
       config,
@@ -8,15 +18,14 @@
     }:
     let
       primaryUser = config.features.nixos.user.name;
+      zshSecret = config.sops.secrets."features/home/zsh/extraConfig".path;
     in
     {
       imports = [
-        self.nixosModules.hardware-lxc-container
+        self.nixosModules.hardware-nspawn-container
 
-        self.nixosModules.features-nixos-networking
         self.nixosModules.features-nixos-openconnect
         self.nixosModules.features-nixos-squid
-        self.nixosModules.features-nixos-tailscale
       ];
 
       sops.secrets."features/home/zsh/extraConfig" = {
@@ -27,29 +36,61 @@
 
       features = {
         nixos = {
+          # nothing from the shared group reaches a work machine; everything comes from the work group
           home-manager.modules = [
-            self.homeModules.features-home-console
-
+            self.homeModules.features-home-atuin
+            self.homeModules.features-home-bat
+            self.homeModules.features-home-btop
+            self.homeModules.features-home-direnv
+            self.homeModules.features-home-git
+            self.homeModules.features-home-gnupg
+            self.homeModules.features-home-kubernetes
+            self.homeModules.features-home-neovim
+            self.homeModules.features-home-shell
+            self.homeModules.features-home-ssh
+            self.homeModules.features-home-yazi
             self.homeModules.features-home-zellij
+            self.homeModules.features-home-zsh
           ];
 
-          networking = {
-            firewall.enable = false;
-            hostname = "work";
-            mainInterface.name = "eth0";
-          };
-
-          # TODO: drop with the work refactor, until then it decrypts with the (wheel-readable) SSH host key
-          secrets.ageKeyFile = null;
+          secrets.useShared = false;
 
           openconnect = {
             keepaliveHost = "http://10.3.71.36";
+          };
+
+          squid = {
+            listenAddress = localAddress;
+            basicAuth = true;
           };
 
           system = {
             trustedRootCertificates = [ (builtins.readFile ../../../assets/ca-work.crt) ];
 
             extraPackages = [
+              inputs.claude-code.packages."${pkgs.stdenv.hostPlatform.system}".default
+
+              pkgs.curl
+              pkgs.fd
+              pkgs.git
+              pkgs.gnumake
+              pkgs.yq-go
+
+              pkgs.gopls.go
+              pkgs.delve
+              pkgs.golangci-lint
+              pkgs.gopls
+              pkgs.gotools
+              pkgs.nodejs
+              pkgs.pnpm
+
+              pkgs.argocd
+              pkgs.cilium-cli
+              pkgs.fluxcd
+              pkgs.hubble
+              pkgs.kubernetes-helm
+              pkgs.talosctl
+
               pkgs.sshpass
               (inputs.nixpkgs-legacy.legacyPackages."${pkgs.stdenv.hostPlatform.system}".python311.withPackages
                 (python-pkgs: [
@@ -65,15 +106,36 @@
               )
             ];
           };
-
-          # joined by hand (`tailscale up`, then disable key expiry in the console);
-          # don't let tailnet DNS interfere with the corporate VPN. No accepted routes:
-          # this box sits in 192.168.2.0/24 itself, the NAS routes would hijack its own LAN.
-          tailscale.acceptDNS = false;
         };
       };
 
-      # pinned, so the shifted ownership of the bind-mounted Projects dataset on TrueNAS (2147001001:2147000101) stays valid
+      networking = {
+        hostName = "work";
+        firewall.interfaces.eth0.allowedTCPPorts = [
+          22
+          3128
+        ];
+      };
+
+      services = {
+        # only on the link to liadtop, never on the VPN
+        openssh = {
+          openFirewall = false;
+          listenAddresses = [
+            {
+              addr = localAddress;
+              port = 22;
+            }
+          ];
+        };
+
+        resolved.settings.Resolve.FallbackDNS = [
+          "9.9.9.9"
+          "149.112.112.10"
+        ];
+      };
+
+      # the Projects image on liadtop is owned by idBase + 1000
       users.users."${primaryUser}".uid = 1000;
 
       # the Projects mount point is created before the user exists, which may leave home owned by root
@@ -82,19 +144,32 @@
       ];
 
       home-manager.users."${primaryUser}" = {
+        home = {
+          file.".claude/CLAUDE.md".source = ./claude-context.md;
+          sessionVariables.DISABLE_AUTOUPDATER = "1"; # updates come from the flake input
+        };
+
         features.home = {
-          claude = {
-            defaultContext = builtins.readFile ./claude-context.md;
-            extraArgs = "--dns=10.82.8.42";
-            extraMounts = [ "/home/${primaryUser}/Projects/k8s-gitops:/home/ubuntu/k8s-gitops" ];
-          };
+          # local history only: the sync key would decrypt every host's history
+          atuin.sync = false;
 
           gnupg.publicKeys = [ ./work.gpg ];
 
+          # no nix access token on a work machine
+          nix.accessTokens = false;
+
           zsh = {
             promptColor = "blue";
+            # every interactive shell, so every zellij pane (zellij starts on login and hides the login
+            # output); openconnect's tun device is up only while the tunnel is
             extraConfig = ''
-              source ${config.sops.secrets."features/home/zsh/extraConfig".path}
+              source ${zshSecret}
+
+              if [[ -n "$(ip link show up type tun 2>/dev/null)" ]]; then
+                print "VPN Network: \e[32mACTIVE\e[0m"
+              else
+                print "VPN Network: \e[1;91mDISCONNECTED\e[0m"
+              fi
             '';
           };
         };

@@ -23,6 +23,11 @@
                 export CA_BUNDLE_${name}="${host.config.security.pki.caBundle}"
               '') self.nixosConfigurations
             )}
+            ${lib.join "\n" (
+              lib.mapAttrsToList (name: host: ''
+                export CONTAINER_HOST_${name}="${host.host}"
+              '') self.containerHosts
+            )}
 
             ${builtins.readFile ./bootstrap.sh}
           '';
