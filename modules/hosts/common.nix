@@ -91,6 +91,16 @@
 
             gnupg.pinentryPackage = pkgs.pinentry-qt;
 
+            # the admin kubeconfig stays in KeePassXC (break-glass): kubectl logs in through Pocket ID + YubiKey
+            kubernetes = {
+              oidc = {
+                name = "deedee";
+                server = "https://deedee.internal:6443";
+                certificateAuthority = ../../assets/deedee-kube-ca.crt;
+                issuerUrl = "https://id.ajgon.casa";
+              };
+            };
+
             niri = {
               launcher = "vicinae";
               terminal = "kitty";
