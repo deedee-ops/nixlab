@@ -8,7 +8,55 @@
       ...
     }:
     let
+      cfg = config.features.home.kubernetes;
       krewCfg = config.programs.krewfile;
+      # no credential inside: kubelogin gets short-lived tokens from the OIDC issuer
+      oidcKubeconfig = (pkgs.formats.yaml { }).generate "kubeconfig" {
+        apiVersion = "v1";
+        kind = "Config";
+        clusters = [
+          {
+            inherit (cfg.oidc) name;
+            cluster = {
+              inherit (cfg.oidc) server;
+              certificate-authority = "${cfg.oidc.certificateAuthority}";
+            };
+          }
+        ];
+        users = [
+          {
+            name = "oidc@${cfg.oidc.name}";
+            user.exec = {
+              apiVersion = "client.authentication.k8s.io/v1";
+              command = lib.getExe pkgs.kubelogin-oidc;
+              args = [
+                "get-token"
+                "--oidc-issuer-url=${cfg.oidc.issuerUrl}"
+                "--oidc-client-id=${cfg.oidc.clientId}"
+                "--oidc-extra-scope=groups"
+                "--oidc-extra-scope=profile"
+                "--token-cache-dir=${config.xdg.cacheHome}/kube/oidc-login"
+              ];
+              interactiveMode = "IfAvailable";
+            };
+          }
+        ];
+        contexts = [
+          {
+            inherit (cfg.oidc) name;
+            context = {
+              cluster = cfg.oidc.name;
+              user = "oidc@${cfg.oidc.name}";
+            };
+          }
+        ];
+        current-context = cfg.oidc.name;
+      };
+      kubeconfigSource =
+        if cfg.oidc != null then
+          oidcKubeconfig
+        else
+          config.sops.secrets."features/home/kubernetes/kubeconfig".path;
       krewfileSync = pkgs.writeShellScript "krewfile-sync" ''
         set -e
         export KREW_ROOT="${krewCfg.krewRoot}"
@@ -25,11 +73,44 @@
       '';
     in
     {
+      options.features.home.kubernetes = {
+        oidc = lib.mkOption {
+          type = lib.types.nullOr (
+            lib.types.submodule {
+              options = {
+                name = lib.mkOption {
+                  type = lib.types.str;
+                  description = "Cluster and context name.";
+                };
+                server = lib.mkOption {
+                  type = lib.types.str;
+                  description = "Kubernetes API server URL.";
+                };
+                certificateAuthority = lib.mkOption {
+                  type = lib.types.path;
+                  description = "PEM file of the cluster CA.";
+                };
+                issuerUrl = lib.mkOption {
+                  type = lib.types.str;
+                  description = "OIDC issuer the API server trusts.";
+                };
+                clientId = lib.mkOption {
+                  type = lib.types.str;
+                  default = "kubernetes";
+                  description = "Public OIDC client (PKCE) kubelogin logs in with.";
+                };
+              };
+            }
+          );
+          default = null;
+          description = "Log in through OIDC (kubelogin) instead of the kubeconfig from sops.";
+        };
+      };
 
       config = {
-        sops.secrets = lib.genAttrs [ "features/home/kubernetes/kubeconfig" ] (_: {
-          mode = "0600";
-        });
+        sops.secrets = lib.optionalAttrs (cfg.oidc == null) {
+          "features/home/kubernetes/kubeconfig".mode = "0600";
+        };
 
         programs.noctalia.settings.theme.templates.community_ids = [ "fzf" ];
         stylix.targets = {
@@ -139,9 +220,8 @@
 
                 mkdir -p "${config.xdg.configHome}/kube"
                 rm -rf "${config.xdg.configHome}/kube/config" || true
-                cp "${
-                  config.sops.secrets."features/home/kubernetes/kubeconfig".path
-                }" "${config.xdg.configHome}/kube/config"
+                cp "${kubeconfigSource}" "${config.xdg.configHome}/kube/config"
+                chmod 600 "${config.xdg.configHome}/kube/config"
               '';
             };
             # first install only, afterwards the weekly timer keeps plugins current
