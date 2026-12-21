@@ -61,6 +61,12 @@
         linkConfig.Name = "eno1";
       };
 
+      # MT7922 Bluetooth and one host USB port passed through by home-ops pve_vm; mediatek BT firmware
+      hardware = {
+        bluetooth.enable = true;
+        enableRedistributableFirmware = true;
+      };
+
       services = {
         fstrim.enable = true;
         qemuGuest.enable = true;
