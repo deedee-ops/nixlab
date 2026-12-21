@@ -67,6 +67,15 @@
           default = "noctalia";
         };
 
+        handlePowerKey = lib.mkOption {
+          type = lib.types.bool;
+          description = ''
+            Let niri handle the power key (a plain suspend). Off leaves it to logind's HandlePowerKey.
+          '';
+          default = true;
+          example = false;
+        };
+
         terminal = lib.mkOption {
           type = lib.types.enum [
             "kitty"
@@ -210,7 +219,8 @@
                   tap-button-map = "left-right-middle";
                   click-method = "clickfinger";
                 };
-              };
+              }
+              // lib.optionalAttrs (!cfg.handlePowerKey) { disable-power-key-handling = _: { }; };
 
               layout = {
                 gaps = 8;
