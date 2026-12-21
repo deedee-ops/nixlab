@@ -83,64 +83,77 @@
 
           xdg.dataFile."icons/${cursorTheme}".source = "${cursorPackage}/share/icons/${cursorTheme}";
 
-          xdg.configFile."kdeglobals".text = ''
-            [General]
-            ColorScheme=${self.theme.capitalizedName}${self.theme.style}
-            Name=${self.theme.capitalizedName} ${self.theme.style}
+          # a writable copy, not a link into the store: KDE saves the file dialog layout here
+          home.activation.kdeglobals =
+            let
+              defaults = pkgs.writeText "kdeglobals" ''
+                [General]
+                ColorScheme=${self.theme.capitalizedName}${self.theme.style}
+                Name=${self.theme.capitalizedName} ${self.theme.style}
 
-            [KDE]
-            widgetStyle=Breeze
+                [KDE]
+                widgetStyle=Breeze
 
-            [Colors:Window]
-            ${colorGroup {
-              bg = rgb "base00";
-              bgAlt = rgb "base01";
-              fg = rgb "base05";
-            }}
-            [Colors:View]
-            ${colorGroup {
-              bg = rgb "base00";
-              bgAlt = rgb "base01";
-              fg = rgb "base05";
-            }}
-            [Colors:Button]
-            ${colorGroup {
-              bg = rgb "base02";
-              bgAlt = rgb "base03";
-              fg = rgb "base05";
-            }}
-            [Colors:Selection]
-            ${colorGroup {
-              bg = rgb "base0D";
-              bgAlt = rgb "base0D";
-              fg = rgb "base00";
-              fgInactive = rgb "base01";
-            }}
-            [Colors:Tooltip]
-            ${colorGroup {
-              bg = rgb "base01";
-              bgAlt = rgb "base02";
-              fg = rgb "base05";
-            }}
-            [Colors:Complementary]
-            ${colorGroup {
-              bg = rgb "base01";
-              bgAlt = rgb "base02";
-              fg = rgb "base05";
-            }}
-            [WM]
-            activeBackground=${rgb "base00"}
-            activeForeground=${rgb "base05"}
-            inactiveBackground=${rgb "base01"}
-            inactiveForeground=${rgb "base04"}
+                [Colors:Window]
+                ${colorGroup {
+                  bg = rgb "base00";
+                  bgAlt = rgb "base01";
+                  fg = rgb "base05";
+                }}
+                [Colors:View]
+                ${colorGroup {
+                  bg = rgb "base00";
+                  bgAlt = rgb "base01";
+                  fg = rgb "base05";
+                }}
+                [Colors:Button]
+                ${colorGroup {
+                  bg = rgb "base02";
+                  bgAlt = rgb "base03";
+                  fg = rgb "base05";
+                }}
+                [Colors:Selection]
+                ${colorGroup {
+                  bg = rgb "base0D";
+                  bgAlt = rgb "base0D";
+                  fg = rgb "base00";
+                  fgInactive = rgb "base01";
+                }}
+                [Colors:Tooltip]
+                ${colorGroup {
+                  bg = rgb "base01";
+                  bgAlt = rgb "base02";
+                  fg = rgb "base05";
+                }}
+                [Colors:Complementary]
+                ${colorGroup {
+                  bg = rgb "base01";
+                  bgAlt = rgb "base02";
+                  fg = rgb "base05";
+                }}
+                [WM]
+                activeBackground=${rgb "base00"}
+                activeForeground=${rgb "base05"}
+                inactiveBackground=${rgb "base01"}
+                inactiveForeground=${rgb "base04"}
 
-            [KFileDialog Settings]
-            Show Preview=true
-            Preview Width=240
-            Show Inline Previews=true
-            Places Icons Auto-resize=false
-            Places Icons Static Size=22
-          '';
+                [KFileDialog Settings]
+                Show Preview=true
+                Preview Width=240
+                Show Inline Previews=true
+                Places Icons Auto-resize=false
+                Places Icons Static Size=22
+              '';
+              target = "${config.xdg.configHome}/kdeglobals";
+            in
+            lib.hm.dag.entryAfter [ "linkGeneration" ] ''
+              current=${target}
+              [ -f "$current" ] && [ ! -L "$current" ] || current=/dev/null
+              merged="$(mktemp)"
+              ${lib.getExe pkgs.gawk} -f ${./merge-kdeglobals.awk} "$current" ${defaults} >"$merged"
+              run install -Dm644 "$merged" ${target}
+              rm -f "$merged"
+            '';
 
           qt.platformTheme.name = lib.mkForce "kde";
         };
