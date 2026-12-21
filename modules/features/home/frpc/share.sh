@@ -3,7 +3,7 @@
 # Serves files straight from this machine through frps until Ctrl-C, -t or
 # (with -1) the first complete download.
 # Prelude (default.nix) sets FRPC_SERVER_ADDR, FRPC_SERVER_PORT, FRPC_CA_FILE,
-# FRPC_TOKEN_FILE, SHARE_DOMAIN and SHARE_SERVER.
+# FRPC_TOKEN_COMMAND, SHARE_DOMAIN and SHARE_SERVER.
 
 usage() {
   echo "usage: share [-1] [-t DURATION] <path>..." >&2
@@ -23,6 +23,13 @@ while getopts ":1t:h" opt; do
 done
 shift $((OPTIND - 1))
 [[ $# -gt 0 ]] || usage
+
+# Log in (passkey in the browser, if the cached refresh token expired) before
+# anything starts; frpc runs the same command again on every (re)login.
+if ! "$FRPC_TOKEN_COMMAND" >/dev/null; then
+  echo "share: OIDC login failed" >&2
+  exit 1
+fi
 
 workdir="$(mktemp -d)"
 pids=()
@@ -77,8 +84,9 @@ serverAddr = "${FRPC_SERVER_ADDR}"
 serverPort = ${FRPC_SERVER_PORT}
 loginFailExit = true
 
-auth.method = "token"
-auth.token = "{{ .Envs.FRP_AUTH_TOKEN }}"
+auth.method = "oidc"
+auth.oidc.tokenSource.type = "exec"
+auth.oidc.tokenSource.exec.command = "${FRPC_TOKEN_COMMAND}"
 
 transport.tls.serverName = "${FRPC_SERVER_ADDR}"
 transport.tls.trustedCaFile = "${FRPC_CA_FILE}"
@@ -94,13 +102,10 @@ localIP = "127.0.0.1"
 localPort = $(<"$workdir/port")
 TOML
 
-FRP_AUTH_TOKEN="$(<"$FRPC_TOKEN_FILE")"
-export FRP_AUTH_TOKEN
-
 if [[ -n "$duration" ]]; then
-  timeout "$duration" frpc -c "$workdir/frpc.toml" &
+  timeout "$duration" frpc --allow-unsafe TokenSourceExec -c "$workdir/frpc.toml" &
 else
-  frpc -c "$workdir/frpc.toml" &
+  frpc --allow-unsafe TokenSourceExec -c "$workdir/frpc.toml" &
 fi
 pids+=($!)
 
