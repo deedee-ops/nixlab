@@ -1,5 +1,12 @@
 { self, ... }:
 {
+  # shared with the netboot installer (modules/images/netboot.nix)
+  flake.sshKeys.ajgon = [
+    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOrBLT88ZZ+lO8hHcj+4jqtor79OLhQZcDWF98kkWkfn personal"
+    # liadtop's daily YubiKey (touch only); its handle is liadtop's KeePassXC ssh/privateKey override
+    "sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIEQJboRblOcX1yyKqhpjg7GRcuY+raFbvS/o/ELGjZm3AAAABHNzaDo= liadtop-nano"
+  ];
+
   flake.nixosModules = {
     hosts-common =
       { config, lib, ... }:
@@ -25,11 +32,7 @@
             ];
           };
 
-          ssh.authorizedKeys.${user} = [
-            "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOrBLT88ZZ+lO8hHcj+4jqtor79OLhQZcDWF98kkWkfn personal"
-            # liadtop's daily YubiKey (touch only); its handle is liadtop's KeePassXC ssh/privateKey override
-            "sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIEQJboRblOcX1yyKqhpjg7GRcuY+raFbvS/o/ELGjZm3AAAABHNzaDo= liadtop-nano"
-          ];
+          ssh.authorizedKeys.${user} = self.sshKeys.ajgon;
 
           system.trustedRootCertificates = [
             (builtins.readFile ../../assets/ca-ec384.crt)
