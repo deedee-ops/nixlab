@@ -106,6 +106,12 @@
             # its idle and session-menu suspend runs `systemctl suspend` unless overridden; follow the lid action
             extraSettings = lib.recursiveUpdate (builtins.fromTOML (builtins.readFile ./noctalia.toml)) {
               shell.session.power.suspend = "systemctl ${config.services.logind.settings.Login.HandleLidSwitch}";
+              # GTT is tight with two 4K screens (see hardware-zenbook-14): one random pick shared by all outputs
+              # (one cached texture), and no transition, which holds the old and new image per output meanwhile
+              wallpaper = {
+                per_monitor_directories = false;
+                transition = [ ];
+              };
             };
             extraPlugins = [ "davemhammer/tailscale" ];
           };
