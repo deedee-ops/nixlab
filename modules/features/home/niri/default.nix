@@ -10,6 +10,10 @@
     }:
     let
       cfg = config.features.home.niri;
+      # KDE bug 522088: the preview panel of a file dialog ignores its saved width
+      kio = pkgs.kdePackages.kio.overrideAttrs (old: {
+        patches = (old.patches or [ ]) ++ [ ./kio-preview-width.patch ];
+      });
       keepassxcExt = inputs.vicinae-extensions.packages.${pkgs.stdenv.hostPlatform.system}.keepassxc;
       vicinaeExtensions = config.programs.vicinae.extensions or [ ];
     in
@@ -133,6 +137,12 @@
               "org.freedesktop.impl.portal.RemoteDesktop" = [ "gnome" ];
             };
           };
+
+          # only the portal (what draws the file dialogs) gets the patched kio, to not rebuild everything on top of it
+          configFile."systemd/user/plasma-xdg-desktop-portal-kde.service.d/kio.conf".text = ''
+            [Service]
+            Environment=LD_LIBRARY_PATH=${lib.getLib kio}/lib
+          '';
 
           configFile."niri/config.kdl".text =
             let

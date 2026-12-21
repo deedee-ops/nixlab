@@ -1,0 +1,54 @@
+diff --git a/src/filewidgets/kdiroperator.cpp b/src/filewidgets/kdiroperator.cpp
+index 44dbebb..9e8f98f 100644
+--- a/src/filewidgets/kdiroperator.cpp
++++ b/src/filewidgets/kdiroperator.cpp
+@@ -151,6 +151,7 @@ public:
+     void triggerPreview(const QModelIndex &);
+     void showPreview();
+     void slotSplitterMoved(int, int);
++    void restorePreviewWidth();
+     void assureVisibleSelection();
+     void synchronizeSortingState(int, Qt::SortOrder);
+     void slotChangeDecorationPosition();
+@@ -584,6 +585,7 @@ void KDirOperatorPrivate::togglePreview(bool on)
+         m_preview->show();
+
+         auto assureVisFunc = [this]() {
++            restorePreviewWidth();
+             assureVisibleSelection();
+         };
+         QMetaObject::invokeMethod(q, assureVisFunc, Qt::QueuedConnection);
+@@ -1756,6 +1758,13 @@ void KDirOperator::setViewInternal(QAbstractItemView *view)
+     });
+
+     d->m_splitter->insertWidget(0, d->m_itemView);
++    // resizeEvent() may have run while the splitter was still empty
++    QMetaObject::invokeMethod(
++        this,
++        [this]() {
++            d->restorePreviewWidth();
++        },
++        Qt::QueuedConnection);
+
+     d->m_splitter->resize(size());
+     d->m_itemView->show();
+@@ -2817,6 +2826,19 @@ void KDirOperatorPrivate::slotSplitterMoved(int, int)
+     }
+ }
+
++void KDirOperatorPrivate::restorePreviewWidth()
++{
++    const QList<int> sizes = m_splitter->sizes();
++    if (sizes.count() != 2 || m_previewWidth <= 0 || !m_preview || m_preview->isHidden()) {
++        return;
++    }
++
++    const int availableWidth = sizes[0] + sizes[1];
++    if (availableWidth > m_previewWidth) {
++        m_splitter->setSizes({availableWidth - m_previewWidth, m_previewWidth});
++    }
++}
++
+ void KDirOperatorPrivate::assureVisibleSelection()
+ {
+     if (m_itemView == nullptr) {
