@@ -45,7 +45,24 @@ _: {
 
         services.gnome.gnome-keyring.enable = lib.mkForce (keepassxcPackages == [ ]);
 
-        programs."${cfg.compositor}".enable = true;
+        programs = lib.mkMerge [
+          { "${cfg.compositor}".enable = true; }
+          # niri-session 26.04 runs a blanket `systemctl --user import-environment`, which systemd warns is
+          # deprecated on every login. Backport upstream main (dbus-update-activation-environment --systemd sets
+          # both environments); patched in a symlink copy so niri isn't rebuilt from source. Drop once nixpkgs
+          # ships it.
+          (lib.mkIf (cfg.compositor == "niri") {
+            niri.package = pkgs.runCommand pkgs.niri.name { inherit (pkgs.niri) meta passthru; } ''
+              cp -rs ${pkgs.niri} $out
+              chmod -R u+w $out
+              rm $out/bin/niri-session
+              substitute ${pkgs.niri}/bin/niri-session $out/bin/niri-session \
+                --replace-fail 'systemctl --user import-environment' ':' \
+                --replace-fail 'dbus-update-activation-environment --all' 'dbus-update-activation-environment --systemd --all'
+              chmod +x $out/bin/niri-session
+            '';
+          })
+        ];
       };
     };
 }
