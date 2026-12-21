@@ -14,26 +14,17 @@ _: {
         name = "ssh-askpass-touch-notify";
         runtimeInputs = [
           pkgs.coreutils
+          pkgs.gawk
           pkgs.glib
+          pkgs.gnugrep
+          pkgs.iproute2
           pkgs.libnotify
         ];
-        text = ''
-          [ "''${SSH_ASKPASS_PROMPT:-}" = none ] || exit 1
-          id="$(notify-send --print-id --app-name=ssh --icon=dialog-password --urgency=critical \
-            "Touch the security key" "$1")"
-          close() {
-            kill "''${sleeper:-}" 2>/dev/null || true
-            gdbus call --session --dest org.freedesktop.Notifications --object-path /org/freedesktop/Notifications \
-              --method org.freedesktop.Notifications.CloseNotification "$id" >/dev/null || true
-            exit 0
-          }
-          trap close TERM INT
-          # the security key gives up waiting for a touch long before this
-          sleep 60 &
-          sleeper=$!
-          wait
-          close
-        '';
+        runtimeEnv = {
+          AGENT_SOCKET = config.services.ssh-agent.socket;
+          SSH_CONFIG = "${config.xdg.configHome}/ssh/config";
+        };
+        text = builtins.readFile ./touch-notify.sh;
       };
     in
     {
