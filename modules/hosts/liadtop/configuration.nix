@@ -79,6 +79,8 @@
               right = "Acer Technologies XV275K V 9312029A02X00";
             in
             {
+              # niri would suspend without the hibernation step; logind's HandlePowerKey follows the lid action
+              handlePowerKey = false;
               displays = [
                 "eDP-1"
                 left
