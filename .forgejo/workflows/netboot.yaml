@@ -1,0 +1,53 @@
+---
+# yaml-language-server: $schema=https://www.schemastore.org/github-workflow.json
+name: Netboot installer
+'on':
+  workflow_dispatch:
+  schedule:
+    - cron: '17 7 * * 0' # after update.yaml (its bot push does not trigger workflows)
+  push:
+    branches:
+      - master
+    paths:
+      - .forgejo/scripts/netboot.sh
+      - .forgejo/workflows/netboot.yaml
+      - flake.lock
+      - modules/hosts/common.nix
+      - modules/images/**
+
+concurrency:
+  group: netboot
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  main:
+    runs-on: nix
+    environment: production
+    steps:
+      - name: Checkout
+        run: |
+          git init -b master
+          git remote add origin \
+          "http://x-access-token:${FORGEJO_TOKEN}@${FORGEJO_SERVER_URL#http*://}/${FORGEJO_REPOSITORY}.git"
+          git fetch --depth=1 origin "${FORGEJO_REF_NAME}"
+          git checkout FETCH_HEAD
+
+      - name: Build and publish
+        run: |-
+          mkdir -p ~/.config/nix
+          echo 'experimental-features = nix-command flakes' > ~/.config/nix/nix.conf
+          nix eval --raw --file lib/nix-conf.nix >> ~/.config/nix/nix.conf
+
+          nix shell --inputs-from . nixpkgs#rclone --command .forgejo/scripts/netboot.sh
+        env:
+          RCLONE_CONFIG_PXE_TYPE: s3
+          RCLONE_CONFIG_PXE_PROVIDER: Other
+          RCLONE_CONFIG_PXE_ENDPOINT: https://s3.ajgon.casa
+          RCLONE_CONFIG_PXE_REGION: eu-central-1
+          RCLONE_CONFIG_PXE_FORCE_PATH_STYLE: "true"
+          RCLONE_CONFIG_PXE_NO_CHECK_BUCKET: "true"
+          RCLONE_CONFIG_PXE_ACCESS_KEY_ID: ${{ secrets.PXE_S3_ACCESS_KEY_ID }}
+          RCLONE_CONFIG_PXE_SECRET_ACCESS_KEY: ${{ secrets.PXE_S3_SECRET_ACCESS_KEY }}
