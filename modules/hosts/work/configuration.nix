@@ -65,6 +65,11 @@ in
           };
 
           system = {
+            # nix here talks to liadtop's daemon, which substitutes from its own caches: an untrusted client asking
+            # for any other substituter gets none at all (everything builds from source). The container itself
+            # never reaches nix.ajgon.casa, liadtop does.
+            homelabCache = true;
+
             trustedRootCertificates = [ (builtins.readFile ../../../assets/ca-work.crt) ];
 
             extraPackages = [
