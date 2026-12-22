@@ -1,8 +1,42 @@
 _: {
   flake.nixosModules.hardware-nspawn-container =
-    { lib, ... }:
     {
+      config,
+      lib,
+      pkgs,
+      ...
+    }:
+    {
+      options.features.nixos.hostProxies = lib.mkOption {
+        type = lib.types.listOf lib.types.port;
+        description = "Loopback ports proxied by the host (filled from `hosts.<name>.container.proxies`).";
+        default = [ ];
+        example = [ 8480 ];
+      };
+
       config = {
+        # the host's proxy sockets (bind-mounted) as ports on the loopback
+        systemd.sockets = lib.listToAttrs (
+          map (
+            port:
+            lib.nameValuePair "host-proxy-${toString port}" {
+              wantedBy = [ "sockets.target" ];
+              listenStreams = [ "127.0.0.1:${toString port}" ];
+            }
+          ) config.features.nixos.hostProxies
+        );
+        systemd.services = lib.listToAttrs (
+          map (
+            port:
+            lib.nameValuePair "host-proxy-${toString port}" {
+              serviceConfig = {
+                ExecStart = "${pkgs.systemd}/lib/systemd/systemd-socket-proxyd /var/lib/host-proxy/${toString port}.sock";
+                DynamicUser = true;
+              };
+            }
+          ) config.features.nixos.hostProxies
+        );
+
         boot.isNspawnContainer = true;
 
         features.nixos.docker.enable = lib.mkDefault false;
