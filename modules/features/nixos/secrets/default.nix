@@ -44,6 +44,15 @@ _: {
             Off for hosts that must never receive shared secrets.
           '';
         };
+        sharedAllow = lib.mkOption {
+          type = lib.types.listOf lib.types.str;
+          default = [ ];
+          example = [ "features/home/shell/nix/accessTokens" ];
+          description = ''
+            Keys that still come from the `shared` group with `useShared = false`, for shared values a host
+            without shared secrets may hold (tokens without permissions). The host's own entry still wins.
+          '';
+        };
         manifest = lib.mkOption {
           type = lib.types.attrs;
           readOnly = true;
@@ -94,7 +103,12 @@ _: {
         ++ lib.optional (cfg.ageKeyFile != null) "z ${cfg.ageKeyFile} 0440 root wheel -";
 
         features.nixos.secrets.manifest = {
-          inherit (cfg) ageKeyFile file useShared;
+          inherit (cfg)
+            ageKeyFile
+            file
+            useShared
+            sharedAllow
+            ;
           diskPassword = config.features.nixos.disks.encryption.enable;
           keys = lib.unique (
             lib.sort lib.lessThan (
