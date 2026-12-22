@@ -258,7 +258,12 @@
                   };
                 in
                 {
-                  "Mod+Return".spawn = lib.getExe config.programs."${cfg.terminal}".package;
+                  "Mod+Return".spawn = _: {
+                    props = [
+                      (lib.getExe config.programs."${cfg.terminal}".package)
+                    ]
+                    ++ lib.optional (cfg.terminal == "kitty") "--single-instance";
+                  };
                   "Mod+Shift+Q".close-window = _: { };
 
                   "Mod+F".toggle-window-floating = _: { };
