@@ -110,11 +110,20 @@
               shell.session.power.suspend = "systemctl ${config.services.logind.settings.Login.HandleLidSwitch}";
               # GTT is tight with two 4K screens (see hardware-zenbook-14): one random pick shared by all outputs
               # (one cached texture), and no transition, which holds the old and new image per output meanwhile
+              # automation would rotate at most daily (interval_seconds caps at 86400); a random pick per login
+              # comes from the started hook instead
               wallpaper = {
                 per_monitor_directories = false;
                 transition = [ ];
+                automation.enabled = false;
               };
             };
+            # the hook can fire before the wallpaper surfaces exist, which the switch needs
+            hooks.started = [
+              "sleep 3; ${
+                lib.getExe config.home-manager.users.${primaryUser}.programs.noctalia.package
+              } msg wallpaper-random"
+            ];
             extraPlugins = [ "davemhammer/tailscale" ];
           };
         };
