@@ -48,6 +48,7 @@ in
             self.homeModules.features-home-neovim
             self.homeModules.features-home-shell
             self.homeModules.features-home-ssh
+            self.homeModules.features-home-wakatime
             self.homeModules.features-home-yazi
             self.homeModules.features-home-zellij
             self.homeModules.features-home-zsh
@@ -78,6 +79,7 @@ in
               pkgs.curl
               pkgs.fd
               pkgs.git
+              pkgs.wakatime-cli # otherwise the neovim plugin downloads its own
               pkgs.gnumake
               pkgs.yq-go
 
@@ -159,6 +161,12 @@ in
           atuin.sync = false;
 
           gnupg.publicKeys = [ ./work.gpg ];
+
+          # through liadtop (hosts.work.container.proxies), which holds the key
+          wakatime = {
+            apiUrl = "http://127.0.0.1:8480/api";
+            proxyAddsKey = true;
+          };
 
           # no nix access token on a work machine
           nix.accessTokens = false;

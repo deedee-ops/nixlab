@@ -1,4 +1,5 @@
-_: {
+{ self, ... }:
+{
   flake.nixosModules.features-nixos-containers =
     {
       config,
@@ -41,6 +42,8 @@ _: {
       '';
     in
     {
+      imports = [ self.nixosModules.features-nixos-containers-proxies ];
+
       options.features.nixos.containers = lib.mkOption {
         type = lib.types.attrsOf (
           lib.types.submodule {
@@ -73,6 +76,65 @@ _: {
                 '';
                 default = [ ];
                 example = [ 44391 ];
+              };
+              proxies = lib.mkOption {
+                type = lib.types.attrsOf (
+                  lib.types.submodule {
+                    options = {
+                      url = lib.mkOption {
+                        type = lib.types.strMatching "https?://[^/]+";
+                        description = "Where requests go (scheme and host, no path); Host and SNI are always this.";
+                        example = "https://wakapi.ajgon.casa";
+                      };
+                      allow = lib.mkOption {
+                        type = lib.types.attrsOf lib.types.str;
+                        description = "Path to HTTP method; anything else gets a 403. Empty: the whole site.";
+                        default = { };
+                        example = {
+                          "/api/health" = "GET";
+                        };
+                      };
+                      secretHeaders = lib.mkOption {
+                        type = lib.types.attrsOf (
+                          lib.types.submodule {
+                            options = {
+                              secret = lib.mkOption {
+                                type = lib.types.str;
+                                description = "Host sops secret the header's value comes from.";
+                                example = "features/home/wakatime/apiKey";
+                              };
+                              prefix = lib.mkOption {
+                                type = lib.types.str;
+                                description = "Put in front of the value, as is.";
+                                default = "";
+                                example = "Bearer ";
+                              };
+                              base64 = lib.mkOption {
+                                type = lib.types.bool;
+                                description = "Send the secret base64-encoded.";
+                                default = false;
+                              };
+                            };
+                          }
+                        );
+                        description = ''
+                          Headers set by the proxy, replacing whatever the container sends: credentials which
+                          never get into it.
+                        '';
+                        default = { };
+                        example = {
+                          X-Api-Key.secret = "features/nixos/containers/apiKey";
+                        };
+                      };
+                    };
+                  }
+                );
+                description = ''
+                  Port on the container's loopback to the HTTP(S) site it reaches through the host
+                  (features-nixos-containers-proxies). Changes to the set of containers with proxies need
+                  `systemctl restart container@<name>`.
+                '';
+                default = { };
               };
               nixUsers = lib.mkOption {
                 type = lib.types.listOf lib.types.ints.unsigned;

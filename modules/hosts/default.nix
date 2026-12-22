@@ -35,6 +35,14 @@
                       description = "Container end of the veth link, reachable from the host only.";
                       example = "172.30.255.2";
                     };
+                    proxies = lib.mkOption {
+                      type = lib.types.attrsOf lib.types.attrs;
+                      description = ''
+                        Port on the container's loopback to the site it reaches through its host, see
+                        `features.nixos.containers.<name>.proxies`.
+                      '';
+                      default = { };
+                    };
                     idBase = lib.mkOption {
                       type = lib.types.ints.unsigned;
                       description = "First host UID/GID of the container's user namespace (a multiple of 65536).";
@@ -76,7 +84,7 @@
 
   config.flake = {
     nixosConfigurations = lib.mapAttrs (
-      name: _:
+      name: host:
       inputs.nixpkgs.lib.nixosSystem {
         modules = [
           inputs.disko.nixosModules.disko
@@ -90,10 +98,18 @@
           {
             features.nixos.containers = lib.mapAttrs (container: host: {
               system = self.nixosConfigurations.${container}.config.system.build.toplevel;
-              inherit (host.container) hostAddress localAddress idBase;
+              inherit (host.container)
+                hostAddress
+                localAddress
+                idBase
+                proxies
+                ;
             }) (lib.filterAttrs (_: host: host.container.host or null == name) config.hosts);
           }
         ]
+        ++ lib.optional (host.container != null) {
+          features.nixos.hostProxies = map lib.toInt (lib.attrNames host.container.proxies);
+        }
         ++ lib.attrValues (
           lib.filterAttrs (module: _: lib.hasPrefix "hosts-${name}-" module) self.nixosModules
         );
