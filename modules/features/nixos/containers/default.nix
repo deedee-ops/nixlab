@@ -64,6 +64,16 @@ _: {
                   nspawn's "pick", so the host can tell the container's users apart (nix-daemon `allowed-users`).
                 '';
               };
+              forwardPorts = lib.mkOption {
+                type = lib.types.listOf lib.types.port;
+                description = ''
+                  TCP ports of the container offered on the host's loopback under the same number. Connections go
+                  to the container's own 127.0.0.1, so services listening only there work too; nothing else can
+                  reach them, and the container still can't reach the host.
+                '';
+                default = [ ];
+                example = [ 44391 ];
+              };
               nixUsers = lib.mkOption {
                 type = lib.types.listOf lib.types.ints.unsigned;
                 description = "Container UIDs allowed to use the host's nix-daemon (shared with the container).";
@@ -102,18 +112,65 @@ _: {
           ];
         }) cfg;
 
-        systemd.services = lib.mapAttrs' (
-          name: _:
-          lib.nameValuePair "container@${name}" {
-            # switch-to-configuration inside instead of a restart, so sessions (VPN) survive host updates. Changes
-            # to the nspawn setup itself need `systemctl restart container@<name>`.
-            reloadIfChanged = true;
-            serviceConfig.ExecReload = lib.mkForce reload;
-            # no isolation rules, no container
-            requires = [ "firewall.service" ];
-            after = [ "firewall.service" ];
-          }
-        ) cfg;
+        # socket on the host's loopback, proxy started in the container's network namespace on the first
+        # connection: no NAT into the container, no firewall opening on either side. The proxy stops with the
+        # container (it would hold on to the old namespace), the socket starts it again.
+        systemd.sockets = lib.mkMerge (
+          lib.mapAttrsToList (
+            name: container:
+            lib.listToAttrs (
+              map (
+                port:
+                lib.nameValuePair "${name}-port-${toString port}" {
+                  description = "Port ${toString port} of container ${name} on the loopback";
+                  wantedBy = [ "sockets.target" ];
+                  listenStreams = [
+                    "127.0.0.1:${toString port}"
+                    "[::1]:${toString port}"
+                  ];
+                  socketConfig.BindIPv6Only = "ipv6-only";
+                }
+              ) container.forwardPorts
+            )
+          ) cfg
+        );
+
+        systemd.services = lib.mkMerge (
+          [
+            (lib.mapAttrs' (
+              name: _:
+              lib.nameValuePair "container@${name}" {
+                # switch-to-configuration inside instead of a restart, so sessions (VPN) survive host updates. Changes
+                # to the nspawn setup itself need `systemctl restart container@<name>`.
+                reloadIfChanged = true;
+                serviceConfig.ExecReload = lib.mkForce reload;
+                # no isolation rules, no container
+                requires = [ "firewall.service" ];
+                after = [ "firewall.service" ];
+              }
+            ) cfg)
+          ]
+          ++ lib.mapAttrsToList (
+            name: container:
+            lib.listToAttrs (
+              map (
+                port:
+                lib.nameValuePair "${name}-port-${toString port}" {
+                  description = "Proxy port ${toString port} into container ${name}";
+                  bindsTo = [ "container@${name}.service" ];
+                  after = [ "container@${name}.service" ];
+                  path = [ pkgs.util-linux ];
+                  # exec keeps the PID, so LISTEN_PID still matches after nsenter
+                  script = ''
+                    leader=$(${pkgs.systemd}/bin/machinectl show ${name} --property=Leader --value)
+                    exec nsenter --net=/proc/"$leader"/ns/net -- \
+                      ${pkgs.systemd}/lib/systemd/systemd-socket-proxyd --exit-idle-time=10min 127.0.0.1:${toString port}
+                  '';
+                }
+              ) container.forwardPorts
+            )
+          ) cfg
+        );
 
         # nss-mymachines names the container's UIDs vu-<container>-<uid> on the host; the number covers hosts
         # without it

@@ -17,6 +17,8 @@ in
       projects = "${stateDir}/projects";
     in
     {
+      features.nixos.containers.work.forwardPorts = [ 44391 ];
+
       containers.work = {
         # openconnect
         enableTun = true;
