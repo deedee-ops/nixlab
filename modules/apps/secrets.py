@@ -3,7 +3,8 @@
 Nothing secret ever lives in the repo. KeePassXC is the source of truth, laid out as:
 
     <root group>/                       NIXLAB_KDBX_GROUP, default "nixlab"
-      shared/<sops key path>            used by every host with features.nixos.secrets.useShared
+      shared/<sops key path>            used by every host with features.nixos.secrets.useShared, and for
+                                        the keys in features.nixos.secrets.sharedAllow by the others
       <host>/<sops key path>            host specific, wins over shared
       <host>/ageKey                     the host's age identity (`age-keygen -pq`), installed at
                                         features.nixos.secrets.ageKeyFile (root:wheel 0440)
@@ -182,13 +183,19 @@ def manifest(host):
     return nix_eval(f"nixosConfigurations.{host}.config.features.nixos.secrets.manifest")
 
 
+def shared_allowed(man, key):
+    return man["useShared"] or key in man.get("sharedAllow", [])
+
+
 def resolve(db, host, man):
     """{key: (value, source)} for every key the host needs; exits listing all missing keys."""
     host_group = db.groups.get(host, Group())
-    shared = db.groups.get("shared", Group()) if man["useShared"] else Group()
+    shared = db.groups.get("shared", Group())
     values, missing = {}, []
     for key in man["keys"]:
         for source, group in ((host, host_group), ("shared", shared)):
+            if source == "shared" and not shared_allowed(man, key):
+                continue
             entry = group.find(key)
             if entry is not None:
                 values[key] = (entry.value(f"{source}/{key}"), source)
@@ -197,7 +204,9 @@ def resolve(db, host, man):
             missing.append(key)
     if missing:
         where = f"'{host}'" + (" or 'shared'" if man["useShared"] else "")
-        die(f"missing in {where}:\n  " + "\n  ".join(missing))
+        allowed = "" if man["useShared"] else " (also looked in 'shared')"
+        lines = [key + (allowed if shared_allowed(man, key) else "") for key in missing]
+        die(f"missing in {where}:\n  " + "\n  ".join(lines))
     return values
 
 
@@ -289,7 +298,7 @@ def cmd_check(args):
         for key in man["keys"]:
             if host_group.find(key):
                 source = host
-            elif man["useShared"] and db.groups.get("shared", Group()).find(key):
+            elif shared_allowed(man, key) and db.groups.get("shared", Group()).find(key):
                 source = "shared"
                 used_shared.add(key)
             else:

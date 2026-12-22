@@ -40,7 +40,11 @@
             self.homeModules.features-home-zsh
           ];
 
-          secrets.useShared = false;
+          secrets = {
+            useShared = false;
+            # no-scope GitHub token (API rate limits only), one copy for every host
+            sharedAllow = [ "features/home/shell/nix/accessTokens" ];
+          };
 
           networking = {
             hostname = "claude";
