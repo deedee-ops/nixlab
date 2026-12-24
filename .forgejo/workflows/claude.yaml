@@ -1,0 +1,47 @@
+---
+# yaml-language-server: $schema=https://www.schemastore.org/github-workflow.json
+name: Update Claude
+'on':
+  workflow_dispatch:
+  schedule:
+    - cron: '17 1 * * *' # daily, done before the hosts upgrade at 04:40
+
+concurrency:
+  group: ${{ forgejo.ref }}-${{ forgejo.workflow }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  main:
+    runs-on: nix
+    environment: production
+    steps:
+      - name: Checkout
+        run: |
+          git clone "http://x-access-token:${FORGEJO_TOKEN}@${FORGEJO_SERVER_URL#http*://}/${FORGEJO_REPOSITORY}.git" .
+
+      - name: Update, build every host and push to cache
+        run: |-
+          mkdir -p ~/.config/nix
+          echo 'experimental-features = nix-command flakes' > ~/.config/nix/nix.conf
+          nix eval --raw --file lib/nix-conf.nix >> ~/.config/nix/nix.conf
+
+          nix run .#cache -- --ci --update-input claude-code --update-input claude-desktop
+        env:
+          CI: "true"
+          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+
+      - name: Push back to repo
+        run: |
+          git config user.name "robodexo2000[bot]"
+          git config user.email "robodexo2000@ajgon.casa"
+          git config core.hooksPath /dev/null
+          git add flake.lock
+          if git diff --cached --quiet; then
+            echo "Nothing to update"
+            exit 0
+          fi
+          git commit -m 'chore(deps): update claude'
+          git push origin master

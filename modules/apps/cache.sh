@@ -5,6 +5,7 @@ set +o nounset
 
 ci=false
 update=false
+inputs=()
 github_token="${GH_TOKEN:-}"
 
 # ncps exposes its write routes under /upload and re-signs what it stores with its
@@ -17,6 +18,11 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
   --ci) ci=true ;;
   --update-flake) update=true ;;
+  # only the named flake input (repeatable); nothing else happens when it is already current
+  --update-input)
+    inputs+=("$2")
+    shift
+    ;;
   --github-token=*) github_token="${1#*=}" ;;
   --github-token)
     github_token="$2"
@@ -43,6 +49,16 @@ if $update; then
   echo "✅ All done!"
   echo "👷 Updating devenv"
   devenv update
+  echo "✅ All done!"
+fi
+
+if [[ ${#inputs[@]} -gt 0 ]]; then
+  echo "👷 Updating ${inputs[*]}"
+  nix flake update "${inputs[@]}"
+  if git diff --quiet -- flake.lock; then
+    echo "✅ Already up to date"
+    exit 0
+  fi
   echo "✅ All done!"
 fi
 
