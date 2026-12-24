@@ -41,11 +41,6 @@ _: {
           default = null;
           description = "The 32-bit host ID of the machine, formatted as 8 hexadecimal characters. To ensure when using ZFS that a pool isn’t imported accidentally on a wrong machine.";
         };
-        legacyThinPool = mkOption {
-          type = types.bool;
-          default = false;
-          description = "Keep the old ext4 layout (overprovisioned thin LV on a thin pool) for hosts installed with it. Disable before reinstalling the host.";
-        };
         swapSize = mkOption {
           type = types.nullOr types.str;
           default = null;
@@ -158,8 +153,8 @@ _: {
             message = "`hostId` is required for zfs";
           }
           {
-            assertion = !cfg.encryption.enable || (cfg.filesystem == "ext4" && !cfg.legacyThinPool);
-            message = "`encryption` supports only the ext4 (LVM) layout without `legacyThinPool`";
+            assertion = !cfg.encryption.enable || cfg.filesystem == "ext4";
+            message = "`encryption` supports only the ext4 (LVM) layout";
           }
           {
             assertion = cfg.filesystem == "zfs" || cfg.cacheDiskDev == null;
@@ -379,36 +374,22 @@ _: {
                     ];
                   };
                 in
-                if cfg.legacyThinPool then
-                  {
-                    thinpool = {
-                      size = "100%FREE";
-                      lvm_type = "thin-pool";
-                    };
-                    persist = {
-                      size = "1T"; # overprovision in most cases
-                      lvm_type = "thinlv";
-                      pool = "thinpool";
-                      inherit content;
-                    };
-                  }
-                else
-                  {
-                    persist = {
-                      size = "100%FREE";
-                      inherit content;
-                    };
-                  }
-                  // lib.optionalAttrs (cfg.encryption.enable && cfg.swapSize != null) {
-                    swap = {
-                      size = cfg.swapSize;
-                      content = {
-                        type = "swap";
-                        discardPolicy = "both";
-                        resumeDevice = true;
-                      };
+                {
+                  persist = {
+                    size = "100%FREE";
+                    inherit content;
+                  };
+                }
+                // lib.optionalAttrs (cfg.encryption.enable && cfg.swapSize != null) {
+                  swap = {
+                    size = cfg.swapSize;
+                    content = {
+                      type = "swap";
+                      discardPolicy = "both";
+                      resumeDevice = true;
                     };
                   };
+                };
             };
           };
         }
