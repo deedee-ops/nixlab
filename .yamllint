@@ -10,7 +10,4 @@ rules:
     allow-non-breakable-words: true
     allow-non-breakable-inline-mappings: true
     max: 120
-
-ignore:
-  - "**/*.sops.yaml"
 # vim:ft=yaml
