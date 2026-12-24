@@ -92,9 +92,9 @@ _: {
               '';
         };
         # sshd loads host keys at startup; restart it once so it picks up the 0600 key
-        systemd.services.sshd.restartTriggers = lib.optional (
-          cfg.ageKeyFile != null
-        ) "ed25519-host-key-0600";
+        systemd.services.sshd = lib.mkIf (config.services.openssh.enable && cfg.ageKeyFile != null) {
+          restartTriggers = [ "ed25519-host-key-0600" ];
+        };
 
         # home-manager decrypts the same file as the user
         systemd.tmpfiles.rules = [
