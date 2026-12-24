@@ -86,10 +86,7 @@
         home-manager.users.${user} = {
           features.home = {
             # homelab work happens on the claude host; the desktops keep only Claude Desktop
-            claude = {
-              container = false;
-              includeDesktop = true;
-            };
+            claude.includeDesktop = true;
 
             dosbox.savePath = "/home/${user}/Sync/retrosaves/dosbox-x";
 
