@@ -41,6 +41,7 @@ in
             self.homeModules.features-home-atuin
             self.homeModules.features-home-bat
             self.homeModules.features-home-btop
+            self.homeModules.features-home-claude-code
             self.homeModules.features-home-claude-view
             self.homeModules.features-home-direnv
             self.homeModules.features-home-git
@@ -155,18 +156,14 @@ in
           path = "/home/${primaryUser}/.claude/replaces/kube/config";
         };
 
-        home = {
-          file.".claude/CLAUDE.md".source = ./claude-context.md;
-          sessionVariables.DISABLE_AUTOUPDATER = "1"; # updates come from the flake input
-        };
-
         features.home = {
           # local history only: the sync key would decrypt every host's history
           atuin.sync = false;
 
+          claude-code.instructions = ./claude-context.md;
+
           # Claude gets its own kubeconfig, never the user's
           claude-view = {
-            package = inputs.claude-code.packages."${pkgs.stdenv.hostPlatform.system}".default;
             replace.".config/kube" = ".claude/replaces/kube";
             hide = [ ".config/sops-nix/secrets/features/home/kubernetes" ];
           };
