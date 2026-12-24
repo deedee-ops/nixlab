@@ -109,11 +109,11 @@
         "systems": "systems"
       },
       "locked": {
-        "lastModified": 1797627679,
-        "narHash": "sha256-0qjYiq+Pv8doxPmH5+ITSX2uDJVgiQLGg287gXNFBIc=",
+        "lastModified": 1798084898,
+        "narHash": "sha256-Ztv4tcifZcam+a2qGNeJLWXaCfAYe+FKeMT93eXHAXs=",
         "owner": "sadjow",
         "repo": "claude-code-nix",
-        "rev": "ebf398901699f0370c91c51baf6a8e460bd3dc62",
+        "rev": "474379da59b9ff0a2cdeadc64eabdc738071cfd0",
         "type": "github"
       },
       "original": {
@@ -129,11 +129,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797666296,
-        "narHash": "sha256-OZd6n/T41uYfz+JXOdNXogjXEVfJhUZfSlq2UqA3aGg=",
+        "lastModified": 1797984152,
+        "narHash": "sha256-MCHSelfN5KLMWZZFOIEWrwHF3UMEQd6G/qFh8AlWHjQ=",
         "owner": "danielbodart",
         "repo": "claude-desktop",
-        "rev": "8b090734345fd6eb6c75180bc10b279d90c5bb22",
+        "rev": "0fd0a3dfebf8c433ad89f5529d83d9982eb1e8b1",
         "type": "github"
       },
       "original": {
