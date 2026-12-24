@@ -1,7 +1,8 @@
-_: {
-  # `claude` with its own view of a few paths in the home directory, for it and everything it starts. No sandbox: the
-  # rest of the system is the user's as usual. Against mistakes, not evasion: it is the same user, a process started
-  # elsewhere (`systemd-run --user`) sees the real files.
+{ inputs, ... }:
+{
+  # `claude` with its own view of a few paths in the home directory, for it and everything it starts; needs
+  # features-home-claude-code. No sandbox: the rest of the system is the user's as usual. Against mistakes, not
+  # evasion: it is the same user, a process started elsewhere (`systemd-run --user`) sees the real files.
   flake.homeModules.features-home-claude-view =
     {
       config,
@@ -58,6 +59,8 @@ _: {
         package = lib.mkOption {
           type = lib.types.package;
           description = "Claude Code package to wrap.";
+          default = inputs.claude-code.packages."${pkgs.stdenv.hostPlatform.system}".default;
+          defaultText = lib.literalMD "the `claude-code` flake input";
         };
         replace = lib.mkOption {
           type = lib.types.attrsOf relativePath;
@@ -81,6 +84,6 @@ _: {
         };
       };
 
-      config.home.packages = [ wrapper ];
+      config.features.home.claude-code.package = wrapper;
     };
 }

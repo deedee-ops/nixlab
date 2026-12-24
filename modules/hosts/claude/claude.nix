@@ -1,27 +1,16 @@
-{ inputs, ... }:
-{
+_: {
   # Unsandboxed Claude Code box: the agent runs as the primary user with passwordless root.
   # Sessions are served via Remote Control (claude.ai/code, Claude desktop and mobile apps),
   # files attached there are downloaded onto this machine.
   flake.nixosModules.hosts-claude-claude =
     {
       config,
-      lib,
       pkgs,
       ...
     }:
     let
       username = config.features.nixos.user.name;
       workspace = "/home/${username}/workspace";
-      claudePkg = inputs.claude-code.packages."${pkgs.stdenv.hostPlatform.system}".default;
-      # RTK.md (the agent-facing notes about rtk) is built into the binary; `rtk init -g` can't write it on the
-      # host because it also appends `@RTK.md` to the read-only CLAUDE.md, so render it at build time instead
-      rtkInstructions = pkgs.runCommand "rtk-claude-instructions" { } ''
-        export HOME=$PWD XDG_CONFIG_HOME=$PWD/.config XDG_DATA_HOME=$PWD/.local/share
-        mkdir .claude
-        ${lib.getExe pkgs.rtk} init -g --auto-patch --no-trust-filters < /dev/null > /dev/null
-        cp .claude/RTK.md $out
-      '';
     in
     {
       security.sudo.wheelNeedsPassword = false;
@@ -45,10 +34,6 @@
       ];
 
       environment.systemPackages = [
-        claudePkg
-        # token-saving output filter for the agent's Bash tool, see the HM activation below
-        pkgs.rtk
-
         # languages and build tooling
         (pkgs.python3.withPackages (
           python-pkgs: with python-pkgs; [
@@ -191,28 +176,12 @@
           };
 
           home = {
-            file = {
-              ".claude/CLAUDE.md".text = builtins.readFile ./claude-context.md + "\n@RTK.md\n";
-              ".claude/RTK.md".source = rtkInstructions;
-            };
-
-            # settings.json stays mutable (Claude Code writes to it), so merge rtk's PreToolUse hook into it;
-            # idempotent, no prompts
-            activation.rtk-claude-hook = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-              run --quiet ${lib.getExe pkgs.rtk} init -g --hook-only --auto-patch --no-trust-filters < /dev/null
-            '';
-
             sessionVariables = {
               # set by features-home-telemetry; tools change behaviour under CI (non-interactive modes, different
               # defaults, skipped steps), which surprises the agent - null drops it from the session entirely
               CI = lib.mkForce null;
               # also from features-home-telemetry, but not a telemetry switch - it blocks all Hugging Face downloads
               HF_HUB_OFFLINE = lib.mkForce null;
-              # updates come from the flake input
-              DISABLE_AUTOUPDATER = "1";
-              # the Bash tool otherwise runs the login shell (zsh): no word splitting of `$CMD args` and nomatch
-              # aborting on unquoted globs like `--include=*.nix` keep breaking bash-style commands
-              CLAUDE_CODE_SHELL = lib.getExe pkgs.bashInteractive;
               # uv defaults to nixpkgs' python, which bypasses nix-ld, so manylinux wheels can't find libz,
               # libstdc++ etc.; uv-managed builds run through nix-ld and get its libraries
               UV_PYTHON_PREFERENCE = "only-managed";
@@ -222,9 +191,12 @@
             shellAliases.claude = "claude --dangerously-skip-permissions";
           };
 
-          features.home.claude-remote-control = {
-            name = "claude";
-            inherit workspace;
+          features.home = {
+            claude-code.instructions = ./claude-context.md;
+            claude-remote-control = {
+              name = "claude";
+              inherit workspace;
+            };
           };
         };
     };
