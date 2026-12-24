@@ -151,6 +151,12 @@ in
       ];
 
       home-manager.users."${primaryUser}" = {
+        # Claude's own kubeconfig, next to the user's; used only where KUBECONFIG points at it
+        sops.secrets."features/home/claude/configs/kubeconfig" = {
+          mode = "0600";
+          path = "/home/${primaryUser}/.config/kube/claude";
+        };
+
         home = {
           file.".claude/CLAUDE.md".source = ./claude-context.md;
           sessionVariables.DISABLE_AUTOUPDATER = "1"; # updates come from the flake input
