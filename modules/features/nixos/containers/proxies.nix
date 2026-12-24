@@ -92,10 +92,13 @@ _: {
           groups.${user} = { };
         };
 
-        sops.secrets = lib.listToAttrs (
-          lib.concatMap (
-            container: map (header: lib.nameValuePair header.secret { }) (allHeaders container.proxies)
-          ) (lib.attrValues containers)
+        sops.secrets = lib.mkMerge (
+          lib.mapAttrsToList (
+            name: container:
+            lib.genAttrs (map (header: header.secret) (allHeaders container.proxies)) (_: {
+              restartUnits = [ "${name}-proxy.service" ];
+            })
+          ) containers
         );
 
         # other users of the host can't get past the parent; the container gets its own directory bind-mounted
