@@ -33,12 +33,18 @@
       '';
       fwd = "nixos-containers-fwd";
       input = "nixos-containers-in";
+      builds = "nixos-containers-nix";
+      nixbld = config.ids.uids.nixbld;
+      buildUsers = "${toString (nixbld + 1)}-${toString (nixbld + config.nix.nrBuildUsers)}";
       chains = ''
         for chain in FORWARD:${fwd} INPUT:${input}; do
           ip46tables -w -t mangle -D "''${chain%:*}" -j "''${chain#*:}" 2>/dev/null || true
           ip46tables -w -t mangle -F "''${chain#*:}" 2>/dev/null || true
           ip46tables -w -t mangle -X "''${chain#*:}" 2>/dev/null || true
         done
+        ip46tables -w -D OUTPUT -m owner --uid-owner ${buildUsers} -j ${builds} 2>/dev/null || true
+        ip46tables -w -F ${builds} 2>/dev/null || true
+        ip46tables -w -X ${builds} 2>/dev/null || true
       '';
     in
     {
@@ -156,6 +162,10 @@
           {
             assertion = !config.networking.nftables.enable;
             message = "features.nixos.containers isolates the containers with iptables rules";
+          }
+          {
+            assertion = !(config.nix.settings.auto-allocate-uids or false);
+            message = "features.nixos.containers restricts nix builds by the nixbld users, which auto-allocate-uids replaces";
           }
         ];
 
@@ -277,6 +287,18 @@
               ''}
               ip46tables -w -t mangle -I FORWARD -j ${fwd}
               ip46tables -w -t mangle -I INPUT -j ${input}
+
+              # Fixed-output builds run in the host's network namespace, so through the shared nix-daemon a container
+              # could reach all of the above. The daemon itself (substitution) runs as root and isn't affected; the
+              # host's own builds are.
+              ip46tables -w -N ${builds}
+              iptables -w -A ${builds} -p udp --dport 53 -j RETURN
+              iptables -w -A ${builds} -p tcp --dport 53 -j RETURN
+              ${lib.concatMapStrings (net: ''
+                iptables -w -A ${builds} -d ${net} -j REJECT
+              '') private}
+              ip6tables -w -A ${builds} -j REJECT
+              ip46tables -w -I OUTPUT -m owner --uid-owner ${buildUsers} -j ${builds}
             '';
             extraStopCommands = chains;
           };
