@@ -109,7 +109,7 @@ _: {
           # poor mans keepalive
           services.openconnect-keepalive = lib.mkIf (cfg.keepaliveHost != null) {
             script = ''
-              ${lib.getExe pkgs.curl} -s ${cfg.keepaliveHost}
+              ${lib.getExe pkgs.curl} -s --max-time 10 -o /dev/null ${cfg.keepaliveHost} || true
             '';
             serviceConfig = {
               Type = "oneshot";
