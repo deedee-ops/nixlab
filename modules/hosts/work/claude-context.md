@@ -7,7 +7,8 @@
 - The corporate network is reachable through the VPN (`openconnect.service`, split tunnel). If it's down, tell the
   user (`vpn-up` reconnects; every login sends a push to their phone, so don't retry it yourself).
 - `~/Projects` is the workspace, capped at 10G. Keep large downloads and build outputs small or out of it.
-- **kubectl** is **read-only**: you can read all k8s resources **except secrets**.
+- **kubectl** uses your own kubeconfig, `~/.config/kube/config` (already in `KUBECONFIG`). It is **read-only, without
+  access to secrets**: a "forbidden" is by design, don't work around it.
 
 ## Installed tools
 - **Go:** go, gopls, golangci-lint, goimports, dlv

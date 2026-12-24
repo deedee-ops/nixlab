@@ -41,6 +41,7 @@ in
             self.homeModules.features-home-atuin
             self.homeModules.features-home-bat
             self.homeModules.features-home-btop
+            self.homeModules.features-home-claude-view
             self.homeModules.features-home-direnv
             self.homeModules.features-home-git
             self.homeModules.features-home-gnupg
@@ -74,8 +75,6 @@ in
             trustedRootCertificates = [ (builtins.readFile ../../../assets/ca-work.crt) ];
 
             extraPackages = [
-              inputs.claude-code.packages."${pkgs.stdenv.hostPlatform.system}".default
-
               pkgs.curl
               pkgs.fd
               pkgs.git
@@ -151,10 +150,9 @@ in
       ];
 
       home-manager.users."${primaryUser}" = {
-        # Claude's own kubeconfig, next to the user's; used only where KUBECONFIG points at it
         sops.secrets."features/home/claude/configs/kubeconfig" = {
           mode = "0600";
-          path = "/home/${primaryUser}/.config/kube/claude";
+          path = "/home/${primaryUser}/.claude/replaces/kube/config";
         };
 
         home = {
@@ -165,6 +163,13 @@ in
         features.home = {
           # local history only: the sync key would decrypt every host's history
           atuin.sync = false;
+
+          # Claude gets its own kubeconfig, never the user's
+          claude-view = {
+            package = inputs.claude-code.packages."${pkgs.stdenv.hostPlatform.system}".default;
+            replace.".config/kube" = ".claude/replaces/kube";
+            hide = [ ".config/sops-nix/secrets/features/home/kubernetes" ];
+          };
 
           gnupg.publicKeys = [ ./work.gpg ];
 
