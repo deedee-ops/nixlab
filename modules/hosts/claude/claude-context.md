@@ -10,7 +10,7 @@
   - system changes made by hand (`/etc`, services) are lost on the next rebuild - tell the user what should go into the nix config instead.
 - Docker is available.
 - Files the user attaches in the client are downloaded onto this machine and passed to you as `@` references.
-- Your home is backed up offsite to BorgBase (EU + US) every hour, append-only (nixlab `modules/hosts/claude/backup.nix`). Put big or regenerable files (downloads, dumps, disk images, SDKs) in `~/scratch`, which is **not** backed up offsite, and keep everything worth restoring out of it.
+- Your home is backed up offsite to BorgBase (EU + US) every hour, append-only (nixlab `modules/features/nixos/agent`). Put big or regenerable files (downloads, dumps, disk images, SDKs) in `~/scratch`, which is **not** backed up offsite, and keep everything worth restoring out of it.
 
 ## Homelab access
 - `kubectl`, `helm`, `flux`, `cilium`, `hubble`, `talosctl` are installed. Kubeconfig and talosconfig are preconfigured.
