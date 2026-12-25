@@ -128,6 +128,8 @@
             ];
             extraPlugins = [ "davemhammer/tailscale" ];
           };
+
+          rustdesk.service.enable = true;
         };
       };
 

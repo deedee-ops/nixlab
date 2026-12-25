@@ -52,6 +52,7 @@
         imports = [
           self.nixosModules.features-nixos-audio
           self.nixosModules.features-nixos-desktop
+          self.nixosModules.features-nixos-rustdesk-client
         ];
 
         networking.firewall.allowedTCPPorts = [ qrcpPort ];
