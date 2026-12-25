@@ -7,7 +7,7 @@ seen_file="$STATE_DIRECTORY/seen-ids"
 touch "$seen_file"
 
 handle() {
-  local line id title message priority urgency
+  local line id title message priority urgency expire
   while IFS= read -r line; do
     [ "$(jq -r .event <<<"$line")" = message ] || continue
     id=$(jq -r .id <<<"$line")
@@ -16,9 +16,11 @@ handle() {
     message=$(jq -r '.message // ""' <<<"$line")
     priority=$(jq -r '.priority // 3' <<<"$line")
     urgency=normal
-    if [ "$priority" -ge 4 ]; then urgency=critical; fi
+    expire=-1 # the notification daemon's default
+    # 0: stays on screen until dismissed
+    if [ "$priority" -ge 4 ]; then urgency=critical expire=0; fi
     if [ "$priority" -le 2 ]; then urgency=low; fi
-    notify-send --app-name=ntfy --urgency="$urgency" -- "$title" "$message"
+    notify-send --app-name=ntfy --urgency="$urgency" --expire-time="$expire" -- "$title" "$message"
     { tail -n 199 "$seen_file"; printf '%s\n' "$id"; } >"$seen_file.new"
     mv "$seen_file.new" "$seen_file"
   done
