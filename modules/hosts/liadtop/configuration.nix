@@ -15,6 +15,7 @@
 
         self.nixosModules.hosts-common-desktop
 
+        self.nixosModules.features-nixos-persistence-check
         self.nixosModules.features-nixos-secure-boot
         self.nixosModules.features-nixos-tailscale
       ];
