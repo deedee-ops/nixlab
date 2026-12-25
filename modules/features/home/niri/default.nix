@@ -741,6 +741,23 @@
                   };
                 };
               }
+              {
+                # only the connection window floats, see features-home-rustdesk
+                window-rule = {
+                  match = _: {
+                    props = {
+                      app-id = "^rustdesk$";
+                    };
+                  };
+                  default-floating-position = _: {
+                    props = {
+                      relative-to = "bottom-right";
+                      x = 16;
+                      y = 16;
+                    };
+                  };
+                };
+              }
               # dosbox
               {
                 window-rule = {
