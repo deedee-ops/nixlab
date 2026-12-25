@@ -125,10 +125,18 @@
               notification = {
                 enable_daemon = true;
                 filter_order = [
+                  "persistence-check"
                   "teams"
                   "telegram"
                 ];
                 filter = {
+                  # features-nixos-persistence-check: a security alert, stays until dismissed
+                  persistence-check = {
+                    enabled = true;
+                    match = "persistence-check";
+                    allow_permanent = true;
+                    bypass_dnd = true;
+                  };
                   teams = {
                     enabled = true;
                     match = "teams-for-linux";
