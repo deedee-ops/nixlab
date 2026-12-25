@@ -1,7 +1,7 @@
 { self, ... }:
 {
-  # Box fully controlled by an unsandboxed AI agent (hosts claude, hermes): it runs as the primary user with passwordless
-  # root. Holds everything that doesn't depend on the harness: tooling, homelab access, offsite backup of the home.
+  # Box fully controlled by an unsandboxed AI agent (hosts claude, hermes): it runs as the primary user with
+  # passwordless root. Holds everything that doesn't depend on the harness: tooling, homelab access, offsite backup of the home.
   flake.nixosModules.features-nixos-agent =
     {
       config,

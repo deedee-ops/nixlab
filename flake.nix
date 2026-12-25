@@ -32,6 +32,15 @@
       url = "git+https://gitlab.com/rycee/nur-expressions?dir=pkgs/firefox-addons";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # releases only (bump by hand): main moves hourly, and a broken build would block the cache job for every host.
+    # Keeps its own nixpkgs: it patches that one's patchelf, the patch doesn't apply to ours.
+    hermes-agent = {
+      url = "github:NousResearch/hermes-agent/v1.1.1";
+      inputs = {
+        flake-parts.follows = "flake-parts";
+        home-manager.follows = "home-manager";
+      };
+    };
     home-manager = {
       url = "github:nix-community/home-manager";
       inputs.nixpkgs.follows = "nixpkgs";
