@@ -1,203 +1,42 @@
-_: {
-  # Unsandboxed Claude Code box: the agent runs as the primary user with passwordless root.
-  # Sessions are served via Remote Control (claude.ai/code, Claude desktop and mobile apps),
-  # files attached there are downloaded onto this machine.
+{ self, ... }:
+{
+  # Unsandboxed Claude Code box, see features-nixos-agent. Sessions are served via Remote Control (claude.ai/code,
+  # Claude desktop and mobile apps), files attached there are downloaded onto this machine.
   flake.nixosModules.hosts-claude-claude =
+    { config, ... }:
     {
-      config,
-      pkgs,
-      ...
-    }:
-    let
-      username = config.features.nixos.user.name;
-      workspace = "/home/${username}/workspace";
-    in
-    {
-      security.sudo.wheelNeedsPassword = false;
+      imports = [ self.nixosModules.features-nixos-agent ];
 
-      # run prebuilt binaries fetched by agents (pip/npm wheels, Claude Desktop SSH engine etc.)
-      programs.nix-ld.enable = true;
-
-      # start the remote control server at boot, without a login session
-      users.users."${username}" = {
-        linger = true;
-        extraGroups = [ "adbusers" ];
-      };
-
-      users.groups.adbusers = { };
-      services.udev.extraRules = ''
-        SUBSYSTEM=="usb", ENV{ID_DEBUG_APPLIANCE}=="android", GROUP="adbusers", MODE="0660"
-      '';
-
-      systemd.tmpfiles.rules = [
-        "d ${workspace} 0755 ${username} users -"
-      ];
-
-      environment.systemPackages = [
-        # languages and build tooling
-        (pkgs.python3.withPackages (
-          python-pkgs: with python-pkgs; [
-            beautifulsoup4
-            httpx
-            jsonschema
-            matplotlib
-            numpy
-            pandas
-            pillow
-            pip
-            pyyaml
-            requests
-          ]
-        ))
-        pkgs.cargo
-        pkgs.cmake
-        pkgs.gcc
-        pkgs.gdb
-        pkgs.gnumake
-        pkgs.hyperfine
-        pkgs.nodejs
-        pkgs.pkg-config
-        pkgs.pnpm
-        pkgs.rustc
-        pkgs.uv
-
-        # go - toolchain taken from gopls, so `go` matches the version gopls/golangci-lint/govulncheck are
-        # built with (nixpkgs' default `go` lags behind, and these refuse modules newer than their own toolchain)
-        pkgs.gopls.go
-        pkgs.delve
-        pkgs.gofumpt
-        pkgs.golangci-lint
-        pkgs.gopls
-        pkgs.gotestsum
-        pkgs.gotools
-        pkgs.govulncheck
-
-        # linters and formatters
-        pkgs.actionlint
-        pkgs.ansible-lint
-        pkgs.check-jsonschema
-        pkgs.commitizen
-        pkgs.deadnix
-        # also on PATH for home-ops' lint-secrets hook, which calls a bare `gitleaks` outside devenv
-        pkgs.gitleaks
-        pkgs.hadolint
-        pkgs.markdownlint-cli2
-        pkgs.nixfmt
-        pkgs.ruff
-        pkgs.shfmt
-        pkgs.statix
-        pkgs.yamlfmt
-        pkgs.yamllint
-        pkgs.zizmor
-
-        # general cli
-        pkgs.fd
-        pkgs.file
-        pkgs.gh
-        pkgs.git
-        pkgs.git-lfs
-        pkgs.htop
-        pkgs.just
-        pkgs.lsof
-        pkgs.minijinja
-        pkgs.nix-diff
-        pkgs.p7zip
-        pkgs.prek
-        pkgs.pv
-        pkgs.rsync
-        pkgs.shellcheck
-        pkgs.sqlite
-        pkgs.strace
-        pkgs.tree
-        pkgs.unzip
-        pkgs.xxd
-        pkgs.yq-go
-        pkgs.zip
-
-        # documents and media
-        pkgs.chromium
-        pkgs.ffmpeg
-        pkgs.imagemagick
-        pkgs.pandoc
-        pkgs.poppler-utils
-
-        # network
-        pkgs.dnsutils
-        pkgs.ethtool
-        pkgs.iw
-        pkgs.mtr
-        pkgs.iperf3
-        pkgs.nmap
-        pkgs.socat
-        pkgs.tcpdump
-        pkgs.wirelesstools
-
-        # hardware
-        pkgs.android-tools
-        pkgs.dmidecode
-        pkgs.lm_sensors
-        pkgs.lshw
-        pkgs.nvme-cli
-        pkgs.pciutils
-        pkgs.smartmontools
-        pkgs.usbutils
-
-        # homelab
-        pkgs.cilium-cli
-        pkgs.crane
-        pkgs.fluxcd
-        pkgs.hubble
-        pkgs.kind
-        pkgs.kubeconform
-        pkgs.kubernetes-helm
-        pkgs.kustomize
-        # promtool
-        pkgs.prometheus.cli
-        pkgs.regclient
-        pkgs.renovate
-        pkgs.talosctl
-
-        # secrets - decrypting this host's sops file (/var/lib/nixlab) with the host ssh key
-        pkgs.age
-        pkgs.sops
-        pkgs.ssh-to-age
-      ];
-
-      home-manager.users."${username}" =
-        { config, lib, ... }:
-        {
-          sops.secrets = {
-            "features/home/claude/configs/talosconfig".mode = "0600";
-            # read-only key, see claude-context.md
-            "features/home/claude/configs/unifiApiKey" = {
-              mode = "0600";
-              path = "${config.xdg.configHome}/unifi/api-key";
-            };
-          };
-
-          home = {
-            sessionVariables = {
-              # set by features-home-telemetry; tools change behaviour under CI (non-interactive modes, different
-              # defaults, skipped steps), which surprises the agent - null drops it from the session entirely
-              CI = lib.mkForce null;
-              # also from features-home-telemetry, but not a telemetry switch - it blocks all Hugging Face downloads
-              HF_HUB_OFFLINE = lib.mkForce null;
-              # uv defaults to nixpkgs' python, which bypasses nix-ld, so manylinux wheels can't find libz,
-              # libstdc++ etc.; uv-managed builds run through nix-ld and get its libraries
-              UV_PYTHON_PREFERENCE = "only-managed";
-              TALOSCONFIG = config.sops.secrets."features/home/claude/configs/talosconfig".path;
-            };
-
-            shellAliases.claude = "claude --dangerously-skip-permissions";
-          };
-
-          features.home = {
-            claude-code.instructions = ./claude-context.md;
-            claude-remote-control = {
-              name = "claude";
-              inherit workspace;
-            };
+      features.nixos = {
+        agent = {
+          harness = "claude";
+          backup = {
+            readyFile = ".claude/.credentials.json";
+            exclude = [
+              "workspace/ProsperoStore/.deps"
+              "workspace/ProsperoStore/build"
+              "workspace/ProsperoStore/dist"
+              "workspace/forks/quik/*/build"
+            ];
           };
         };
+
+        home-manager.modules = [
+          self.homeModules.features-home-claude-code
+          self.homeModules.features-home-claude-remote-control
+        ];
+      };
+
+      home-manager.users."${config.features.nixos.user.name}" = {
+        home.shellAliases.claude = "claude --dangerously-skip-permissions";
+
+        features.home = {
+          claude-code.instructions = ./claude-context.md;
+          claude-remote-control = {
+            name = "claude";
+            inherit (config.features.nixos.agent) workspace;
+          };
+        };
+      };
     };
 }
