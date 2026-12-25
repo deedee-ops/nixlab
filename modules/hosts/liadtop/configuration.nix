@@ -23,6 +23,8 @@
         nixos = {
           system.homelabCache = true;
 
+          home-manager.modules = [ self.homeModules.features-home-ntfy ];
+
           disks = {
             enable = true;
             encryption.enable = true;
