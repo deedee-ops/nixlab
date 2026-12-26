@@ -43,6 +43,15 @@
               description = "A list of trusted root certificates in PEM format.";
               default = [ ];
             };
+            huggingfaceEndpoint = lib.mkOption {
+              type = lib.types.str;
+              description = ''
+                Base URL of model downloads (`<endpoint>/<repo>/resolve/<rev>/<path>`): the Hugging Face Hub or an
+                HF-compatible mirror. Files are checked against their pinned SHA-256 either way.
+              '';
+              default = "https://huggingface.co";
+              example = "https://hf.ajgon.casa";
+            };
           };
         };
 
