@@ -24,7 +24,10 @@
         nixos = {
           system.homelabCache = true;
 
-          home-manager.modules = [ self.homeModules.features-home-ntfy ];
+          home-manager.modules = [
+            self.homeModules.features-home-hermes-desktop
+            self.homeModules.features-home-ntfy
+          ];
 
           disks = {
             enable = true;
