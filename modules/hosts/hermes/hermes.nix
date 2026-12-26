@@ -2,7 +2,7 @@
 {
   # Unsandboxed Hermes Agent box, the counterpart of the claude host, see features-nixos-agent.
   flake.nixosModules.hosts-hermes-hermes =
-    { config, ... }:
+    { config, pkgs, ... }:
     let
       username = config.features.nixos.user.name;
     in
@@ -23,6 +23,9 @@
 
         home-manager.modules = [ self.homeModules.features-home-hermes ];
       };
+
+      # mail client for the agent; Hermes' bundled himalaya skill still documents the v1 CLI and config
+      environment.systemPackages = [ pkgs.himalaya ];
 
       home-manager.users."${username}".features.home.hermes = {
         instructions = ./hermes-context.md;
