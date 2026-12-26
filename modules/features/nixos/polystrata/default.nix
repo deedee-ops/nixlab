@@ -136,6 +136,8 @@ _: {
             )
             ++ commonSetupArgs;
           configName = "strata-${family}-${lib.toLower tag}.json";
+          # the name the server gives the model in the API
+          id = if custom == null then "${family}-${lib.toLower tag}" else lib.toLower tag;
           overlay = pkgs.writeText "polystrata-overlay-${name}.json" (
             builtins.toJSON {
               inherit settings;
@@ -176,10 +178,11 @@ _: {
         }
       );
 
-      # with several models a request naming another one loads it (the loaded one is stopped first)
+      # with several models a request naming another one loads it (the loaded one is stopped first); llama-swap does
+      # that when it is in front
       settings =
         cfg.settings
-        // lib.optionalAttrs (lib.length (lib.attrNames cfg.models) > 1) {
+        // lib.optionalAttrs (lib.length (lib.attrNames cfg.models) > 1 && !swap) {
           switch_on_request = true;
         }
         // lib.optionalAttrs cfg.apiMonitor { api_monitor = true; };
@@ -261,6 +264,33 @@ _: {
             exit 78
           fi
 
+        ''
+        + (
+          if swap then
+            ''
+              exec ${lib.getExe pkgs.llama-swap} --listen ${lib.escapeShellArg "${cfg.host}:${toString cfg.port}"} --config ${swapConfig}
+            ''
+          else
+            ''
+              exec ${lib.getExe serveScript} ${
+                lib.escapeShellArgs [
+                  cfg.defaultModel
+                  cfg.host
+                  (toString cfg.port)
+                ]
+              }
+            ''
+        );
+      };
+
+      # serve <name in cfg.models> <host> <port>
+      serveScript = pkgs.writeShellApplication {
+        name = "polystrata-serve";
+        runtimeInputs = [
+          pkgs.coreutils
+          pkgs.jq
+        ];
+        text = ''
           # each model's run config with the options declared here; the server finds the models it can switch to
           # beside the config it starts with
           ${lib.concatMapStrings (m: ''
@@ -268,11 +298,133 @@ _: {
               ${srcDir}/terminal/${m.configName} ${m.overlay} > "$RUNTIME_DIRECTORY/${m.configName}"
           '') (lib.attrValues models)}
 
+          case "$1" in
+          ${lib.concatStrings (
+            lib.mapAttrsToList (name: m: ''
+              ${lib.escapeShellArg name}) config=${m.configName} ;;
+            '') models
+          )}
+          *) echo "polystrata: no model $1" >&2; exit 64 ;;
+          esac
+
           exec ${srcDir}/terminal/.venv/bin/python ${srcDir}/terminal/serve/server.py \
             --engine strata \
-            --config "$RUNTIME_DIRECTORY/${models.${cfg.defaultModel}.configName}" \
-            --host ${lib.escapeShellArg cfg.host} \
-            --port ${toString cfg.port}
+            --config "$RUNTIME_DIRECTORY/$config" \
+            --host "$2" \
+            --port "$3"
+        '';
+      };
+
+      # llama.cpp models beside PolyStrata's: llama-swap then owns the port and the API key, and runs the engine a
+      # request needs, one at a time (each wants the whole GPU). The engines listen on loopback only
+      swap = cfg.llamaCpp.models != { };
+      strataPort = cfg.port + 1;
+      ggufDir = "${dataDir}/llama-cpp";
+
+      llamaCpp =
+        (pkgs.llama-cpp.override {
+          cudaSupport = true;
+          inherit (cfg) cudaPackages;
+        }).overrideAttrs
+          (old: {
+            # the last -D wins: only this card's kernels instead of every generation's, a much shorter build
+            cmakeFlags = old.cmakeFlags ++ [
+              (lib.cmakeFeature "CMAKE_CUDA_ARCHITECTURES" cfg.llamaCpp.cudaArchitectures)
+            ];
+          });
+
+      swapConfig = (pkgs.formats.yaml { }).generate "llama-swap.yaml" {
+        apiKeys = lib.optional cfg.apiKey "\${env.STRATA_API_KEY}";
+        healthCheckTimeout = 300;
+        # PolyStrata has tens of GB of pinned RAM to let go of
+        unloadTimeout = 30;
+        logToStdout = "both";
+        # its monitor runs nvidia-smi every few seconds while a model is loaded, which keeps the GPU from idling
+        performance.disabled = true;
+        helpagent.disable = true;
+        # requests and answers kept in memory for the web UI
+        captureBuffer = if cfg.apiMonitor then 5 else 0;
+        hooks.on_startup.preload = [ models.${cfg.defaultModel}.id ];
+        models =
+          lib.mapAttrs' (
+            name: m:
+            lib.nameValuePair m.id {
+              cmd = "${lib.getExe' pkgs.coreutils "env"} -u STRATA_API_KEY ${lib.getExe serveScript} ${name} 127.0.0.1 ${toString strataPort}";
+              proxy = "http://127.0.0.1:${toString strataPort}";
+              # only llama-swap reaches it, with whatever Host its client used
+              env = [ "STRATA_ALLOWED_HOSTS=*" ];
+              # queue instead of the default 429 from the 11th parallel request on
+              concurrencyLimit = 100;
+            }
+          ) models
+          // lib.mapAttrs (_: m: {
+            # LD_LIBRARY_PATH is PolyStrata's
+            cmd = lib.concatStringsSep " " (
+              [
+                "${lib.getExe' pkgs.coreutils "env"} -u STRATA_API_KEY -u LD_LIBRARY_PATH"
+                (lib.getExe' llamaCpp "llama-server")
+                "--host 127.0.0.1 --port \${PORT}"
+                "--model ${ggufDir}/${m.model}"
+              ]
+              ++ lib.optional (m.mmproj != null) "--mmproj ${ggufDir}/${m.mmproj}"
+              ++ [
+                "--ctx-size ${toString m.context}"
+                "--gpu-layers all --parallel 1 --no-ui"
+              ]
+              ++ map lib.escapeShellArg m.extraArgs
+            );
+            inherit (m) ttl;
+            concurrencyLimit = 100;
+          }) cfg.llamaCpp.models;
+      };
+
+      # like polystrata-setup's fetch; a file no model lists any more is deleted
+      ggufScript = pkgs.writeShellApplication {
+        name = "polystrata-llama-cpp-models";
+        runtimeInputs = [
+          pkgs.coreutils
+          pkgs.curl
+        ];
+        text = ''
+          shopt -s nullglob
+          mkdir -p ${ggufDir}
+          cd ${ggufDir}
+          fetch() {
+            local name=$1 url=$2 sha=$3
+            if [ -f "$name" ] && [ "$(cat "$name.done" 2>/dev/null)" = "sha256 $sha" ]; then return; fi
+            rm -f "$name" "$name.done"
+            echo "downloading $name"
+            curl -fL --no-progress-meter --retry 5 -C - -o "$name.part" "$url"
+            if ! echo "$sha  $name.part" | sha256sum -c --quiet; then
+              rm -f "$name.part"
+              echo "$name failed its checksum" >&2
+              exit 1
+            fi
+            mv "$name.part" "$name"
+            printf 'sha256 %s' "$sha" > "$name.done"
+          }
+          ${lib.concatMapStrings (
+            m:
+            lib.concatStrings (
+              lib.mapAttrsToList (path: sha256: ''
+                fetch ${
+                  lib.escapeShellArgs [
+                    (baseNameOf path)
+                    "${hfEndpoint}/${m.repo}/resolve/${m.rev}/${path}"
+                    sha256
+                  ]
+                }
+              '') m.files
+            )
+          ) (lib.attrValues cfg.llamaCpp.models)}
+          declare -A keep=(${
+            lib.concatMapStrings (
+              m: lib.concatMapStrings (f: "[${lib.escapeShellArg (baseNameOf f)}]=1 ") (lib.attrNames m.files)
+            ) (lib.attrValues cfg.llamaCpp.models)
+          })
+          for mark in *.done; do
+            if [ -z "''${keep[''${mark%.done}]:-}" ]; then rm -fv "''${mark%.done}" "$mark"; fi
+          done
         '';
       };
 
@@ -300,7 +452,21 @@ _: {
           quiet_since="" state=""
           while [ "$(date +%s)" -lt "$deadline" ]; do
             gpu=$(nvidia-smi --query-gpu=pstate,power.draw --format=csv,noheader,nounits | head -1)
-            status=$(curl -sf "''${auth[@]}" http://127.0.0.1:${toString cfg.port}/status || echo '{}')
+            ${
+              if swap then
+                ''
+                  # nothing loaded is idle too; a llama.cpp model counts as busy until its ttl unloads it
+                  status=$(curl -sf "''${auth[@]}" http://127.0.0.1:${toString cfg.port}/running || echo '{}')
+                  case "$(jq -r 'if .running == null then "?" else (.running[0].proxy // "none") end' <<<"$status")" in
+                    none) status='{"busy":false}' ;;
+                    *:${toString strataPort}) status=$(curl -sf http://127.0.0.1:${toString strataPort}/status || echo '{}') ;;
+                  esac
+                ''
+              else
+                ''
+                  status=$(curl -sf "''${auth[@]}" http://127.0.0.1:${toString cfg.port}/status || echo '{}')
+                ''
+            }
             # (`phase` is the last request's, kept after it ends; the GPU stays in P2 a few seconds after one)
             idle=$(jq -r 'if .busy == false and (.queued // 0) == 0 then "yes" else "no" end' <<<"$status")
             pstate=''${gpu%%,*} draw=''${gpu##*, }
@@ -534,6 +700,66 @@ _: {
           description = "GPU draw in P8 from which `rebootGpuStuckAt` counts it as stuck (normal idle is ~17-20 W).";
         };
 
+        llamaCpp = {
+          cudaArchitectures = lib.mkOption {
+            type = lib.types.str;
+            default = "86";
+            example = "86;89";
+            description = "CUDA architectures llama.cpp is built for (86: RTX 30, 89: RTX 40).";
+          };
+          models = lib.mkOption {
+            type = lib.types.attrsOf (
+              lib.types.submodule {
+                options = {
+                  repo = lib.mkOption {
+                    type = lib.types.str;
+                    description = "Hugging Face repo of the GGUF files.";
+                  };
+                  rev = lib.mkOption {
+                    type = lib.types.str;
+                    description = "Commit of the repo.";
+                  };
+                  files = lib.mkOption {
+                    type = lib.types.attrsOf (lib.types.strMatching "[0-9a-f]{64}");
+                    description = "Path in the repo -> SHA-256 (hex).";
+                  };
+                  model = lib.mkOption {
+                    type = lib.types.str;
+                    description = "File name of the model (the first shard of a split one).";
+                  };
+                  mmproj = lib.mkOption {
+                    type = lib.types.nullOr lib.types.str;
+                    default = null;
+                    description = "File name of the image encoder.";
+                  };
+                  context = lib.mkOption {
+                    type = lib.types.ints.positive;
+                    default = 16384;
+                    description = "Context size in tokens.";
+                  };
+                  ttl = lib.mkOption {
+                    type = lib.types.ints.unsigned;
+                    default = 900;
+                    description = "Seconds without a request after which it is unloaded; 0 never.";
+                  };
+                  extraArgs = lib.mkOption {
+                    type = lib.types.listOf lib.types.str;
+                    default = [ ];
+                    description = "More llama-server options.";
+                  };
+                };
+              }
+            );
+            default = { };
+            description = ''
+              Models PolyStrata can't run (dense ones that fit the GPU), served by llama.cpp under their attribute
+              name. With any of them llama-swap answers on `port` and swaps the engines: one model at a time, loaded
+              by the first request naming it. Downloaded by the `polystrata-llama-cpp-models` service, not by
+              polystrata-setup. PolyStrata's own pages move to `/upstream/<model>/`.
+            '';
+          };
+        };
+
         host = lib.mkOption {
           type = lib.types.str;
           default = "0.0.0.0";
@@ -569,7 +795,14 @@ _: {
         ++ lib.mapAttrsToList (name: m: {
           assertion = (m.model == null) != (m.customGguf == null);
           message = "features.nixos.polystrata.models.${name}: set exactly one of `model` and `customGguf`";
-        }) cfg.models;
+        }) cfg.models
+        ++ lib.mapAttrsToList (name: m: {
+          assertion = lib.all (f: f == null || lib.elem f (map baseNameOf (lib.attrNames m.files))) [
+            m.model
+            m.mmproj
+          ];
+          message = "features.nixos.polystrata.llamaCpp.models.${name}: `model` and `mmproj` must be in `files`";
+        }) cfg.llamaCpp.models;
 
         users = {
           users.polystrata = {
@@ -629,6 +862,21 @@ _: {
               # it may wait hours for a quiet moment
               TimeoutStartSec = "infinity";
               EnvironmentFile = lib.mkIf cfg.apiKey config.sops.templates."polystrata.env".path;
+            };
+          };
+
+          # on its own: a deploy doesn't wait for it, and the PolyStrata models are served meanwhile
+          polystrata-llama-cpp-models = lib.mkIf swap {
+            description = "Model downloads for llama.cpp";
+            wantedBy = [ "multi-user.target" ];
+            after = [ "network-online.target" ];
+            wants = [ "network-online.target" ];
+            serviceConfig = serviceConfig // {
+              Type = "exec";
+              RemainAfterExit = true;
+              ExecStart = lib.getExe ggufScript;
+              Restart = "on-failure";
+              RestartSec = "5min";
             };
           };
 

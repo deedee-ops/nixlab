@@ -118,3 +118,17 @@ cache.
 
 The limit itself costs nothing: VRAM stays ~7.7 GB (the pool fills the card either way), RAM +0.6-0.9 GB. A 125K
 prompt reads in ~49 s (64K: ~25 s); decode after it is 5-10% slower.
+
+## Chandra OCR 2 (2026-12-26)
+
+PolyStrata only runs MoE models, so llama.cpp serves this dense 5.3B (Q6_K); llama-swap on port 8080 runs one engine at
+a time. VRAM 5.7 GB with an 18432-token context. An A4 page takes ~18 s (1350-1600 prefill, 110 decode tok/s).
+
+| Swap | Time to the answer |
+|---|---|
+| Chandra → Q4_K_M | 5 s |
+| Q4_K_M → Cyber (first load) | 23 s |
+| Cyber → Q4_K_M | 9 s |
+
+The web UI is llama-swap's (`/ui/`, any user, API key as the password), PolyStrata's pages are under
+`/upstream/<model>/`, e.g. `/upstream/qwen4-35b-a3b-q4_k_m/api-monitor`.

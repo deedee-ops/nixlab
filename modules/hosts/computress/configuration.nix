@@ -182,6 +182,26 @@
                 };
               };
             };
+            # OCR for paperless-gpt: a dense 5.3B, so llama.cpp runs it (~6 GB of VRAM), swapped with Qwen on request.
+            # Context and image size as in Chandra's own vLLM setup (max_pixels 6291456 = 6144 tokens)
+            llamaCpp.models.chandra-ocr-2 = {
+              repo = "prithivMLmods/chandra-ocr-2-GGUF";
+              rev = "abbe13142e5af96a4ebb65b609c510557c38d52f";
+              files = {
+                "chandra-ocr-2.Q6_K.gguf" = "9ec7a26c70e5911d733aa97456f6e03129e615e4c5b9fce2a89baa628784cce8";
+                "chandra-ocr-2.mmproj-bf16.gguf" =
+                  "a270372d5d47a36be9fc8bd9b4ef1cd9333a4b2599b21ece9480934d055ae57f";
+              };
+              model = "chandra-ocr-2.Q6_K.gguf";
+              mmproj = "chandra-ocr-2.mmproj-bf16.gguf";
+              context = 18432;
+              extraArgs = [
+                "--image-max-tokens"
+                "6144"
+                "--temp"
+                "0"
+              ];
+            };
             # 64 GB: the n-gram (PLE) table stays in the page cache (no --ple-direct, which read it from the PCIe 3.0
             # NVMe on 32 GB) and the experts outside VRAM are pinned in RAM. Setup writes --conversation-cache-mib auto
             # into the run configs itself
