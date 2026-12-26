@@ -129,11 +129,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797984152,
-        "narHash": "sha256-MCHSelfN5KLMWZZFOIEWrwHF3UMEQd6G/qFh8AlWHjQ=",
+        "lastModified": 1798162587,
+        "narHash": "sha256-vJNwg0Nda0/XwJ1U1qYd2oKHa1GnaJ5XuMC7QnbzAZQ=",
         "owner": "danielbodart",
         "repo": "claude-desktop",
-        "rev": "0fd0a3dfebf8c433ad89f5529d83d9982eb1e8b1",
+        "rev": "a197dbe664d4f267e4a46ffc46d28b5fbb2b1010",
         "type": "github"
       },
       "original": {
