@@ -201,6 +201,9 @@
                 "6144"
                 "--temp"
                 "0"
+                # thinking adds nothing to OCR, and some pages ended up entirely inside it: an empty answer
+                "--reasoning"
+                "off"
               ];
             };
             # 64 GB: the n-gram (PLE) table stays in the page cache (no --ple-direct, which read it from the PCIe 3.0

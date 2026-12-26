@@ -185,7 +185,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if response.status != 200:
                 return response.status, response.read()
-            text, last, finish, checked = "", {}, None, 0
+            text, thoughts, last, finish, checked = "", "", {}, None, 0
             for line in response:
                 if not line.startswith(b"data: ") or line.startswith(b"data: [DONE]"):
                     continue
@@ -195,6 +195,7 @@ class Handler(BaseHTTPRequestHandler):
                 last = {**last, **chunk}
                 for choice in chunk.get("choices", []):
                     text += (choice["delta"].get("content") if chat else choice.get("text")) or ""
+                    thoughts += (choice["delta"].get("reasoning_content") if chat else "") or ""
                     finish = choice.get("finish_reason") or finish
                 if self.client_gone():
                     raise ClientGone
@@ -203,6 +204,8 @@ class Handler(BaseHTTPRequestHandler):
                     # a long run only: dotted lines and empty table rows repeat legitimately
                     if detect_repeat_token(text, base_max_repeats=60):
                         return text, last, "length", True
+            # Chandra sometimes writes the page inside its thinking block
+            text = text if text.strip() else thoughts
             # an answer that ended by itself wasn't stuck
             return text, last, finish, finish == "length" and detect_repeat_token(text)
         finally:
