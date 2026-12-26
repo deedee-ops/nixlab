@@ -130,5 +130,9 @@ a time. VRAM 5.7 GB with an 18432-token context. An A4 page takes ~18 s (1350-16
 | Q4_K_M → Cyber (first load) | 23 s |
 | Cyber → Q4_K_M | 9 s |
 
+Chandra only writes HTML; `chandra-markdown.py` (`llamaCpp.models.<name>.markdown`) runs llama-server and turns its
+answers into Markdown. It stops a page that repeats itself and retries it up to twice. Streaming clients get the page
+in one chunk.
+
 The web UI is llama-swap's (`/ui/`, any user, API key as the password), PolyStrata's pages are under
 `/upstream/<model>/`, e.g. `/upstream/qwen4-35b-a3b-q4_k_m/api-monitor`.

@@ -333,6 +333,16 @@ _: {
             ];
           });
 
+      # the answers of `markdown` models go through it; it runs llama-server itself, on the port after PolyStrata's
+      markdownPort = cfg.port + 2;
+      chandraMarkdown = pkgs.writers.writePython3Bin "chandra-markdown" {
+        libraries = ps: [
+          ps.beautifulsoup4
+          ps.markdownify
+        ];
+        flakeIgnore = [ "E501" ];
+      } (builtins.readFile ./chandra-markdown.py);
+
       swapConfig = (pkgs.formats.yaml { }).generate "llama-swap.yaml" {
         apiKeys = lib.optional cfg.apiKey "\${env.STRATA_API_KEY}";
         healthCheckTimeout = 300;
@@ -362,8 +372,15 @@ _: {
             cmd = lib.concatStringsSep " " (
               [
                 "${lib.getExe' pkgs.coreutils "env"} -u STRATA_API_KEY -u LD_LIBRARY_PATH"
+              ]
+              ++ lib.optionals m.markdown [
+                "${lib.getExe chandraMarkdown} \${PORT} ${toString markdownPort}"
+                # llama-server must not outlive it and keep the GPU
+                "${lib.getExe' pkgs.util-linux "setpriv"} --pdeathsig KILL"
+              ]
+              ++ [
                 (lib.getExe' llamaCpp "llama-server")
-                "--host 127.0.0.1 --port \${PORT}"
+                "--host 127.0.0.1 --port ${if m.markdown then toString markdownPort else "\${PORT}"}"
                 "--model ${ggufDir}/${m.model}"
               ]
               ++ lib.optional (m.mmproj != null) "--mmproj ${ggufDir}/${m.mmproj}"
@@ -737,6 +754,7 @@ _: {
                     default = 16384;
                     description = "Context size in tokens.";
                   };
+                  markdown = lib.mkEnableOption "Markdown answers from Chandra OCR, which writes HTML whatever the prompt";
                   ttl = lib.mkOption {
                     type = lib.types.ints.unsigned;
                     default = 900;

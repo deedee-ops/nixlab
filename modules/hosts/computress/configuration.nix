@@ -195,6 +195,7 @@
               model = "chandra-ocr-2.Q6_K.gguf";
               mmproj = "chandra-ocr-2.mmproj-bf16.gguf";
               context = 18432;
+              markdown = true;
               extraArgs = [
                 "--image-max-tokens"
                 "6144"
