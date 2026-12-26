@@ -74,9 +74,12 @@ _: {
         # touch stops it), its handle in KeePassXC `liadtop/features/home/ssh/privateKey`, which replaces the
         # shared file key on this host.
         # Multiplexing saves touches in bursts (git fetch + push, deploy-rs).
+        # Keepalives: a master whose connection died (network change) hangs every new session until it notices.
         programs.ssh.settings."Host *" = {
           ControlMaster = "auto";
           ControlPersist = "10m";
+          ServerAliveCountMax = 3;
+          ServerAliveInterval = 15;
         };
 
         features.home.noctalia-shell.hooks.session_locked = [ (lib.getExe forgetAuth) ];
