@@ -16,6 +16,10 @@
       });
       keepassxcExt = inputs.vicinae-extensions.packages.${pkgs.stdenv.hostPlatform.system}.keepassxc;
       vicinaeExtensions = config.programs.vicinae.extensions or [ ];
+      # with Hermes Desktop installed, Claude and Hermes share 3-ai-agent side by side
+      hermesDesktop = lib.any (p: (p.pname or "") == "hermes-desktop") config.home.packages;
+      aiAgentLayout =
+        if hermesDesktop then { default-column-width.proportion = 0.5; } else { open-maximized = true; };
     in
     {
       options.features.home.niri = {
@@ -658,8 +662,20 @@
                       app-id = "com.anthropic.Claude";
                     };
                   };
-                  open-maximized = true;
                   open-on-workspace = "3-ai-agent";
+                }
+                // aiAgentLayout;
+              }
+              {
+                window-rule = {
+                  match = _: {
+                    props = {
+                      # Electron takes it from package.json "name", not the desktop entry's StartupWMClass
+                      app-id = "^hermes$";
+                    };
+                  };
+                  open-on-workspace = "3-ai-agent";
+                  default-column-width.proportion = 0.5;
                 };
               }
               {
