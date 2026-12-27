@@ -221,11 +221,6 @@
             };
           };
 
-          ssh.authorizedKeys.${config.features.nixos.user.name} = [
-            # Claude Code on the claude host: operates and tests this box
-            "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPOr8Trn/vV13QW60fDTGJoS8Shu6fbNspssMWsAxngq claude@claude"
-          ];
-
           system = {
             homelabCache = true;
             # pull-through Hugging Face cache on the NAS (home-ops docker/hf-mirror); the Qwen4 revisions are pinned
