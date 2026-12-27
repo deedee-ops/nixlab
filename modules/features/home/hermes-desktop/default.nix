@@ -15,7 +15,16 @@
       ...
     }:
     let
-      hermesPkg = inputs.hermes-agent.packages."${pkgs.stdenv.hostPlatform.system}".desktop;
+      # The Inbox lists only the active agent's results. The patch is NousResearch/hermes-agent PR 170051 (all agents of
+      # the connected machine) without its tests: drop it once a release has it.
+      hermesPkg =
+        inputs.hermes-agent.packages."${pkgs.stdenv.hostPlatform.system}".desktop.override
+          (old: {
+            hermesNpmLib = old.hermesNpmLib // {
+              buildPnpmPackage =
+                args: old.hermesNpmLib.buildPnpmPackage (args // { patches = [ ./inbox-all-agents.patch ]; });
+            };
+          });
       claudeDesktop = config.features.home.claude.includeDesktop or false;
       niri = osConfig.programs.niri.package or null;
       # niri puts a new column right of the active one, and both share 3-ai-agent: open after Claude's window

@@ -1,0 +1,911 @@
+diff --git a/apps/desktop/src/app/inbox/index.tsx b/apps/desktop/src/app/inbox/index.tsx
+index d5b40f1fceb73..3c6dd5d265aab 100644
+--- a/apps/desktop/src/app/inbox/index.tsx
++++ b/apps/desktop/src/app/inbox/index.tsx
+@@ -20,13 +20,15 @@ import {
+   $inboxItems,
+   $inboxLoaded,
+   $inboxLoadError,
+-  type InboxItem,
++  type InboxRow,
+   markInboxItemRead,
+   refreshInbox
+ } from '@/store/inbox'
+ import { notifyError } from '@/store/notifications'
+-import { $activeGatewayProfile } from '@/store/profile'
++import { $profiles, profileLabel } from '@/store/profile'
+ import { forgetSessionOwnerHintsForSession, requestSessionResume } from '@/store/session'
++import { canOpenSessionOwner } from '@/store/session-owner-open'
++import { sessionOwnerRouteFromRow } from '@/store/session-request-router'
+ import { usePortalShell } from '@/store/shell-variant'
+ import type { SessionInfo } from '@/types/hermes'
+
+@@ -37,7 +39,10 @@ import { PageSearchShell } from '../page-search-shell'
+ import { PageHeader } from '../redesign/page-header'
+ import { CRON_ROUTE } from '../routes'
+
+-type InboxRun = Pick<SessionInfo, 'ended_at' | 'id' | 'last_active' | 'profile' | 'scheduler_owned' | 'source'>
++type InboxRun = Pick<
++  SessionInfo,
++  'connection_id' | 'ended_at' | 'id' | 'last_active' | 'profile' | 'scheduler_owned' | 'source'
++>
+
+ type InboxViewProps = React.ComponentProps<'section'>
+
+@@ -45,12 +50,13 @@ type InboxViewProps = React.ComponentProps<'section'>
+  *  (writable: the first reply continues it). A running item is open and NOT
+  *  scheduler-owned, which `isResumableCronRun` reads as view-only: the server
+  *  converts only a finished item, so a live composer would just fail on send. */
+-export function inboxRun(item: InboxItem, profile: string): InboxRun {
++export function inboxRun(item: InboxRow): InboxRun {
+   return {
++    connection_id: item.connectionId ?? undefined,
+     ended_at: item.running ? null : item.delivered_at,
+     id: item.session_id,
+     last_active: item.delivered_at,
+-    profile,
++    profile: item.profile,
+     scheduler_owned: false,
+     source: 'cron'
+   }
+@@ -75,7 +81,7 @@ export function InboxView(props: InboxViewProps) {
+   const items = useStore($inboxItems)
+   const loaded = useStore($inboxLoaded)
+   const loadError = useStore($inboxLoadError)
+-  const profile = useStore($activeGatewayProfile)
++  const labels = new Map(useStore($profiles).map(profile => [profile.name, profileLabel(profile)]))
+   const now = useMinuteClock()
+   const [refreshing, setRefreshing] = useState(false)
+
+@@ -95,17 +101,30 @@ export function InboxView(props: InboxViewProps) {
+     void refreshInbox()
+   }, [])
+
+-  // The sidebar's door for an untagged (active-profile) row: an explicit
+-  // resume, then focus it wherever it already is or load it into main.
+-  const open = (item: InboxItem) => {
+-    openCronRun(inboxRun(item, profile), id => {
+-      forgetSessionOwnerHintsForSession(id)
+-      requestSessionResume(id)
+-      openSession(id, navigate)
++  const open = (item: InboxRow) => {
++    if (!$inboxItems.get().includes(item)) {
++      return
++    }
++
++    const run = inboxRun(item)
++    const ownerRoute = sessionOwnerRouteFromRow(run)
++
++    // Reject an already-open twin before changing its write gate, resume hint or watermark.
++    if (!canOpenSessionOwner(run.id, ownerRoute)) {
++      return
++    }
++
++    openCronRun(run, id => {
++      if (!ownerRoute) {
++        forgetSessionOwnerHintsForSession(id)
++      }
++
++      requestSessionResume(id, ownerRoute)
++      openSession(id, navigate, 'in-place', { ownerRoute, workspaceMode: 'sessions' })
+     })
+
+     if (item.unread) {
+-      markInboxItemRead(item.session_id).catch(error => notifyError(error, copy.markReadFailed))
++      markInboxItemRead(item).catch(error => notifyError(error, copy.markReadFailed))
+     }
+   }
+
+@@ -154,7 +173,7 @@ export function InboxView(props: InboxViewProps) {
+       <div className="h-full overflow-y-auto [scrollbar-gutter:stable]">
+         <ul className="mx-auto flex max-w-3xl flex-col gap-2 px-3 pt-1 pb-3">
+           {items.map(item => (
+-            <li key={item.session_id}>
++            <li key={item.key}>
+               <RowButton
+                 className="flex w-full items-start gap-2.5 rounded-(--portal-radius-settings-card,var(--radius-xl)) bg-(--ui-bg-card) px-4 py-3 text-left hover:bg-[image:linear-gradient(var(--portal-surface-row-hover,var(--chrome-action-hover)),var(--portal-surface-row-hover,var(--chrome-action-hover)))] focus-visible:bg-[image:linear-gradient(var(--portal-surface-row-hover,var(--chrome-action-hover)),var(--portal-surface-row-hover,var(--chrome-action-hover)))] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring/40"
+                 onClick={() => open(item)}
+@@ -177,6 +196,9 @@ export function InboxView(props: InboxViewProps) {
+                     >
+                       {item.job_name}
+                     </span>
++                    <span className="max-w-1/3 truncate text-xs text-(--ui-text-tertiary)">
++                      {labels.get(item.profile) ?? profileLabel({ name: item.profile })}
++                    </span>
+                     {item.running && (
+                       <Badge size="xs" variant="warn">
+                         {copy.running}
+diff --git a/apps/desktop/src/i18n/ar_inbox.ts b/apps/desktop/src/i18n/ar_inbox.ts
+index ff537b016724a..fe777a29843d8 100644
+--- a/apps/desktop/src/i18n/ar_inbox.ts
++++ b/apps/desktop/src/i18n/ar_inbox.ts
+@@ -7,7 +7,7 @@ export const arInbox: InboxCopy = {
+   loadFailed: 'تعذّر تحميل صندوق الوارد',
+   emptyTitle: 'لا توجد نتائج بعد',
+   emptyDesc:
+-    'يعرض صندوق الوارد هذا النتائج التي ترسلها المهام المجدولة لهذا الملف الشخصي إلى هنا. راجع إعدادات التسليم والتشغيلات الأخيرة لأي مهمة في المهام المجدولة.',
++    'يعرض صندوق الوارد هذا النتائج التي ترسلها المهام المجدولة إلى هنا. راجع إعدادات التسليم والتشغيلات الأخيرة لأي مهمة في المهام المجدولة.',
+   running: 'قيد التشغيل',
+   unread: 'غير مقروءة',
+   noPreview: 'انتهت دون رد.',
+diff --git a/apps/desktop/src/i18n/de_inbox.ts b/apps/desktop/src/i18n/de_inbox.ts
+index 99a9c17fefa56..7d289c7922aa5 100644
+--- a/apps/desktop/src/i18n/de_inbox.ts
++++ b/apps/desktop/src/i18n/de_inbox.ts
+@@ -7,7 +7,7 @@ export const deInbox: InboxCopy = {
+   loadFailed: 'Posteingang konnte nicht geladen werden',
+   emptyTitle: 'Noch keine Ergebnisse',
+   emptyDesc:
+-    'Dieser Posteingang zeigt Ergebnisse, die die geplanten Jobs dieses Profils hierher senden. Die Zustellungseinstellungen und letzten Läufe eines Jobs finden Sie unter Geplante Jobs.',
++    'Dieser Posteingang zeigt Ergebnisse, die die geplanten Jobs hierher senden. Die Zustellungseinstellungen und letzten Läufe eines Jobs finden Sie unter Geplante Jobs.',
+   running: 'Läuft',
+   unread: 'Ungelesen',
+   noPreview: 'Ohne Antwort beendet.',
+diff --git a/apps/desktop/src/i18n/en_inbox.ts b/apps/desktop/src/i18n/en_inbox.ts
+index caa8662c45923..13dc2d981d25c 100644
+--- a/apps/desktop/src/i18n/en_inbox.ts
++++ b/apps/desktop/src/i18n/en_inbox.ts
+@@ -7,7 +7,7 @@ export const enInbox: InboxCopy = {
+   loadFailed: "Couldn't load the inbox",
+   emptyTitle: 'No results yet',
+   emptyDesc:
+-    "This Inbox shows results that this profile's scheduled jobs send here. Check a job's delivery settings and recent runs in Scheduled jobs.",
++    "This Inbox shows results that scheduled jobs send here. Check a job's delivery settings and recent runs in Scheduled jobs.",
+   running: 'Running',
+   unread: 'Unread',
+   noPreview: 'Finished without a response.',
+diff --git a/apps/desktop/src/i18n/es_inbox.ts b/apps/desktop/src/i18n/es_inbox.ts
+index cfa7a2231c86d..9ecfbfb636f33 100644
+--- a/apps/desktop/src/i18n/es_inbox.ts
++++ b/apps/desktop/src/i18n/es_inbox.ts
+@@ -7,7 +7,7 @@ export const esInbox: InboxCopy = {
+   loadFailed: 'No se pudo cargar la bandeja de entrada',
+   emptyTitle: 'Aún no hay resultados',
+   emptyDesc:
+-    'Esta bandeja de entrada muestra los resultados que las tareas programadas de este perfil envían aquí. Consulta la configuración de entrega y las ejecuciones recientes de una tarea en Tareas programadas.',
++    'Esta bandeja de entrada muestra los resultados que las tareas programadas envían aquí. Consulta la configuración de entrega y las ejecuciones recientes de una tarea en Tareas programadas.',
+   running: 'En curso',
+   unread: 'Sin leer',
+   noPreview: 'Terminó sin respuesta.',
+diff --git a/apps/desktop/src/i18n/fr_inbox.ts b/apps/desktop/src/i18n/fr_inbox.ts
+index 30249a7b054ce..00310bf00edac 100644
+--- a/apps/desktop/src/i18n/fr_inbox.ts
++++ b/apps/desktop/src/i18n/fr_inbox.ts
+@@ -7,7 +7,7 @@ export const frInbox: InboxCopy = {
+   loadFailed: 'Impossible de charger la boîte de réception',
+   emptyTitle: 'Aucun résultat pour l’instant',
+   emptyDesc:
+-    "Cette boîte de réception affiche les résultats que les tâches planifiées de ce profil envoient ici. Consultez les paramètres de livraison et les exécutions récentes d'une tâche dans Tâches planifiées.",
++    "Cette boîte de réception affiche les résultats que les tâches planifiées envoient ici. Consultez les paramètres de livraison et les exécutions récentes d'une tâche dans Tâches planifiées.",
+   running: 'En cours',
+   unread: 'Non lu',
+   noPreview: 'Terminée sans réponse.',
+diff --git a/apps/desktop/src/i18n/ja_inbox.ts b/apps/desktop/src/i18n/ja_inbox.ts
+index 7c1a8b3dbe3b0..3ee80bc0ca172 100644
+--- a/apps/desktop/src/i18n/ja_inbox.ts
++++ b/apps/desktop/src/i18n/ja_inbox.ts
+@@ -6,7 +6,8 @@ export const jaInbox: InboxCopy = {
+   loading: '受信トレイを読み込み中…',
+   loadFailed: '受信トレイを読み込めませんでした',
+   emptyTitle: 'まだ結果はありません',
+-  emptyDesc: 'この受信トレイには、このプロファイルのスケジュール済みジョブがここに送った結果が表示されます。ジョブの配信設定と最近の実行はスケジュール済みジョブで確認できます。',
++  emptyDesc:
++    'この受信トレイには、スケジュール済みジョブがここに送った結果が表示されます。ジョブの配信設定と最近の実行はスケジュール済みジョブで確認できます。',
+   running: '実行中',
+   unread: '未読',
+   noPreview: '応答なしで完了しました。',
+diff --git a/apps/desktop/src/i18n/redesign/ar.ts b/apps/desktop/src/i18n/redesign/ar.ts
+index 3c79147df905c..3d06826331efb 100644
+--- a/apps/desktop/src/i18n/redesign/ar.ts
++++ b/apps/desktop/src/i18n/redesign/ar.ts
+@@ -4,7 +4,7 @@ import type { RedesignOverlay } from './types'
+ export const arRedesign: RedesignOverlay = {
+   inbox: {
+     emptyDesc:
+-      'يعرض صندوق الوارد هذا النتائج التي ترسلها المهام الروتينية لهذا الوكيل إلى هنا. راجع إعدادات التسليم والتشغيلات الأخيرة لأي مهمة في المهام الروتينية.',
++      'يعرض صندوق الوارد هذا النتائج التي ترسلها المهام الروتينية إلى هنا. راجع إعدادات التسليم والتشغيلات الأخيرة لأي مهمة في المهام الروتينية.',
+     newResultsTitle: (count: number) => `${count} نتائج جديدة للمهام الروتينية`
+   },
+   sharedMetrics: {
+diff --git a/apps/desktop/src/i18n/redesign/de.ts b/apps/desktop/src/i18n/redesign/de.ts
+index 417f24e97c12a..6d62a3feaa4d2 100644
+--- a/apps/desktop/src/i18n/redesign/de.ts
++++ b/apps/desktop/src/i18n/redesign/de.ts
+@@ -4,7 +4,7 @@ import type { RedesignOverlay } from './types'
+ export const deRedesign: RedesignOverlay = {
+   inbox: {
+     emptyDesc:
+-      'Dieser Posteingang zeigt Ergebnisse, die die Routinen dieses Agenten hierher senden. Die Zustellungseinstellungen und letzten Läufe einer Routine finden Sie unter Routinen.',
++      'Dieser Posteingang zeigt Ergebnisse, die die Routinen hierher senden. Die Zustellungseinstellungen und letzten Läufe einer Routine finden Sie unter Routinen.',
+     newResultsTitle: (count: number) => `${count} neue Routine-Ergebnisse`
+   },
+   sharedMetrics: {
+diff --git a/apps/desktop/src/i18n/redesign/en.ts b/apps/desktop/src/i18n/redesign/en.ts
+index beb6f41b0dfd4..0f5a3da8c3b66 100644
+--- a/apps/desktop/src/i18n/redesign/en.ts
++++ b/apps/desktop/src/i18n/redesign/en.ts
+@@ -4,7 +4,7 @@ import type { RedesignOverlay } from './types'
+ export const enRedesign: RedesignOverlay = {
+   inbox: {
+     emptyDesc:
+-      "This Inbox shows results that this agent's routines send here. Check a routine's delivery settings and recent runs in Routines.",
++      "This Inbox shows results that routines send here. Check a routine's delivery settings and recent runs in Routines.",
+     newResultsTitle: (count: number) => `${count} new routine results`
+   },
+   gatewayAutostart: {
+diff --git a/apps/desktop/src/i18n/redesign/es.ts b/apps/desktop/src/i18n/redesign/es.ts
+index 9b8a306db3059..a8be148472b20 100644
+--- a/apps/desktop/src/i18n/redesign/es.ts
++++ b/apps/desktop/src/i18n/redesign/es.ts
+@@ -4,7 +4,7 @@ import type { RedesignOverlay } from './types'
+ export const esRedesign: RedesignOverlay = {
+   inbox: {
+     emptyDesc:
+-      'Esta bandeja de entrada muestra los resultados que las rutinas de este agente envían aquí. Consulta la configuración de entrega y las ejecuciones recientes de una rutina en Rutinas.',
++      'Esta bandeja de entrada muestra los resultados que las rutinas envían aquí. Consulta la configuración de entrega y las ejecuciones recientes de una rutina en Rutinas.',
+     newResultsTitle: (count: number) => `${count} resultados nuevos de rutinas`
+   },
+   sharedMetrics: {
+diff --git a/apps/desktop/src/i18n/redesign/fr.ts b/apps/desktop/src/i18n/redesign/fr.ts
+index d2589b3febf5d..b69715e57bfbf 100644
+--- a/apps/desktop/src/i18n/redesign/fr.ts
++++ b/apps/desktop/src/i18n/redesign/fr.ts
+@@ -4,7 +4,7 @@ import type { RedesignOverlay } from './types'
+ export const frRedesign: RedesignOverlay = {
+   inbox: {
+     emptyDesc:
+-      "Cette boîte de réception affiche les résultats que les routines de cet agent envoient ici. Consultez les paramètres de livraison et les exécutions récentes d'une routine dans Routines.",
++      "Cette boîte de réception affiche les résultats que les routines envoient ici. Consultez les paramètres de livraison et les exécutions récentes d'une routine dans Routines.",
+     newResultsTitle: (count: number) => `${count} nouveaux résultats de routines`
+   },
+   sharedMetrics: {
+diff --git a/apps/desktop/src/i18n/redesign/ja.ts b/apps/desktop/src/i18n/redesign/ja.ts
+index 9be7ba25a7eff..b3633c6d11767 100644
+--- a/apps/desktop/src/i18n/redesign/ja.ts
++++ b/apps/desktop/src/i18n/redesign/ja.ts
+@@ -3,7 +3,8 @@ import type { RedesignOverlay } from './types'
+ // Japanese wording for the redesigned shell: only the keys whose text differs from the base catalog.
+ export const jaRedesign: RedesignOverlay = {
+   inbox: {
+-    emptyDesc: 'この受信トレイには、このエージェントのルーティンがここに送った結果が表示されます。ルーティンの配信設定と最近の実行はルーティンで確認できます。',
++    emptyDesc:
++      'この受信トレイには、ルーティンがここに送った結果が表示されます。ルーティンの配信設定と最近の実行はルーティンで確認できます。',
+     newResultsTitle: (count: number) => `ルーティンの新しい結果が ${count} 件あります`
+   },
+   sharedMetrics: {
+diff --git a/apps/desktop/src/i18n/redesign/ru.ts b/apps/desktop/src/i18n/redesign/ru.ts
+index a9d94c9456ef5..45c81eb5708b3 100644
+--- a/apps/desktop/src/i18n/redesign/ru.ts
++++ b/apps/desktop/src/i18n/redesign/ru.ts
+@@ -6,7 +6,7 @@ import type { RedesignOverlay } from './types'
+ export const ruRedesign: RedesignOverlay = {
+   inbox: {
+     emptyDesc:
+-      'Здесь показаны результаты, которые регулярные задачи этого агента отправляют во «Входящие». Настройки доставки и последние запуски задачи смотрите в разделе «Регулярные задачи».',
++      'Здесь показаны результаты, которые регулярные задачи отправляют во «Входящие». Настройки доставки и последние запуски задачи смотрите в разделе «Регулярные задачи».',
+     newResultsTitle: (count: number) => `Новых результатов регулярных задач: ${count}`
+   },
+   sharedMetrics: {
+diff --git a/apps/desktop/src/i18n/redesign/zh-hant.ts b/apps/desktop/src/i18n/redesign/zh-hant.ts
+index 7a9d540ec3dd1..e24fd2df33dbf 100644
+--- a/apps/desktop/src/i18n/redesign/zh-hant.ts
++++ b/apps/desktop/src/i18n/redesign/zh-hant.ts
+@@ -3,7 +3,7 @@ import type { RedesignOverlay } from './types'
+ // Traditional Chinese wording for the redesigned shell: only the keys whose text differs from the base catalog.
+ export const zhHantRedesign: RedesignOverlay = {
+   inbox: {
+-    emptyDesc: '此收件匣顯示此智慧體的例行任務傳送到這裡的結果。可在「例行任務」中查看例行任務的傳送設定與最近執行。',
++    emptyDesc: '此收件匣顯示例行任務傳送到這裡的結果。可在「例行任務」中查看例行任務的傳送設定與最近執行。',
+     newResultsTitle: (count: number) => `${count} 則新的例行任務結果`
+   },
+   sharedMetrics: {
+diff --git a/apps/desktop/src/i18n/redesign/zh.ts b/apps/desktop/src/i18n/redesign/zh.ts
+index 0435a91eef49a..9cf8cd3b4e3b7 100644
+--- a/apps/desktop/src/i18n/redesign/zh.ts
++++ b/apps/desktop/src/i18n/redesign/zh.ts
+@@ -3,7 +3,7 @@ import type { RedesignOverlay } from './types'
+ // Simplified Chinese wording for the redesigned shell: only the keys whose text differs from the base catalog.
+ export const zhRedesign: RedesignOverlay = {
+   inbox: {
+-    emptyDesc: '此收件箱显示此智能体的例行任务发送到这里的结果。可在“例行任务”中查看例行任务的投递设置和最近运行。',
++    emptyDesc: '此收件箱显示例行任务发送到这里的结果。可在“例行任务”中查看例行任务的投递设置和最近运行。',
+     newResultsTitle: (count: number) => `${count} 条新的例行任务结果`
+   },
+   sharedMetrics: {
+diff --git a/apps/desktop/src/i18n/ru_inbox.ts b/apps/desktop/src/i18n/ru_inbox.ts
+index 6ad285b8f83b5..25cb71f57f620 100644
+--- a/apps/desktop/src/i18n/ru_inbox.ts
++++ b/apps/desktop/src/i18n/ru_inbox.ts
+@@ -7,7 +7,7 @@ export const ruInbox: InboxCopy = {
+   loadFailed: 'Не удалось загрузить входящие',
+   emptyTitle: 'Результатов пока нет',
+   emptyDesc:
+-    'Здесь показаны результаты, которые запланированные задачи этого профиля отправляют во «Входящие». Настройки доставки и последние запуски задачи смотрите в разделе «Запланированные задачи».',
++    'Здесь показаны результаты, которые запланированные задачи отправляют во «Входящие». Настройки доставки и последние запуски задачи смотрите в разделе «Запланированные задачи».',
+   running: 'Выполняется',
+   unread: 'Не прочитано',
+   noPreview: 'Завершено без ответа.',
+diff --git a/apps/desktop/src/i18n/zh-hant_inbox.ts b/apps/desktop/src/i18n/zh-hant_inbox.ts
+index e2655e994cd7b..fa321215fe2ad 100644
+--- a/apps/desktop/src/i18n/zh-hant_inbox.ts
++++ b/apps/desktop/src/i18n/zh-hant_inbox.ts
+@@ -6,7 +6,7 @@ export const zhHantInbox: InboxCopy = {
+   loading: '正在載入收件匣…',
+   loadFailed: '無法載入收件匣',
+   emptyTitle: '尚無結果',
+-  emptyDesc: '此收件匣顯示此設定檔的排程工作傳送到這裡的結果。可在「排程工作」中查看工作的傳送設定與最近執行。',
++  emptyDesc: '此收件匣顯示排程工作傳送到這裡的結果。可在「排程工作」中查看工作的傳送設定與最近執行。',
+   running: '執行中',
+   unread: '未讀',
+   noPreview: '已完成，但沒有回覆。',
+diff --git a/apps/desktop/src/i18n/zh_inbox.ts b/apps/desktop/src/i18n/zh_inbox.ts
+index 40338b8026463..cacc4f3f2db73 100644
+--- a/apps/desktop/src/i18n/zh_inbox.ts
++++ b/apps/desktop/src/i18n/zh_inbox.ts
+@@ -6,7 +6,7 @@ export const zhInbox: InboxCopy = {
+   loading: '正在加载收件箱…',
+   loadFailed: '无法加载收件箱',
+   emptyTitle: '暂无结果',
+-  emptyDesc: '此收件箱显示此配置档案的定时任务发送到这里的结果。可在“定时任务”中查看任务的投递设置和最近运行。',
++  emptyDesc: '此收件箱显示定时任务发送到这里的结果。可在“定时任务”中查看任务的投递设置和最近运行。',
+   running: '运行中',
+   unread: '未读',
+   noPreview: '已完成，但没有回复。',
+diff --git a/apps/desktop/src/store/inbox.ts b/apps/desktop/src/store/inbox.ts
+index 597d2c4b6a6f8..bad89c4e39dbe 100644
+--- a/apps/desktop/src/store/inbox.ts
++++ b/apps/desktop/src/store/inbox.ts
+@@ -1,8 +1,7 @@
+ /**
+  * Inbox: finished scheduled-job (cron) runs, newest first, with a backend read
+  * state. The gateway is the authority (`inbox.list` / `inbox.read`, profile
+- * scoped); these atoms are a cache of the ACTIVE profile's inbox on the active
+- * connection.
++ * scoped); these atoms merge the visible owners on the current connection.
+  *
+  * Read state is the backend session-unread watermark, so opening the run
+  * anywhere (sidebar, another surface) clears it too; the next refresh shows
+@@ -14,12 +13,14 @@
+  * in a scope (the baseline): a run first seen while still running notifies
+  * when it completes; nothing replays on launch, reconnect or profile switch.
+  */
+-import { atom } from 'nanostores'
++import { atom, batch } from 'nanostores'
+
+ import { INBOX_ROUTE } from '@/app/routes'
+ import { translateNow } from '@/i18n'
+ import { isMissingRpcMethod } from '@/lib/gateway-rpc'
++import { $connectionsRegistry, sshRemoteProfile } from '@/store/connection-registry-state'
+ import { $activeConnectionId } from '@/store/connections'
++import { $fleetRoster } from '@/store/fleet-roster'
+ import { requestGatewayForAgent } from '@/store/gateway'
+ import { recordIaAction } from '@/store/ia-metrics'
+ import {
+@@ -30,8 +31,9 @@ import {
+ } from '@/store/live-sync'
+ import { dispatchNativeNotification } from '@/store/native-notifications'
+ import { notify } from '@/store/notifications'
+-import { $activeGatewayProfile } from '@/store/profile'
++import { $activeGatewayProfile, $profiles, $sessionListProfileScope, ALL_PROFILES } from '@/store/profile'
+ import { $gatewayState } from '@/store/session'
++import { isProfilePinnedWindow, secondaryWindowOwnerRoute } from '@/store/windows'
+
+ export interface InboxItem {
+   session_id: string
+@@ -44,6 +46,12 @@ export interface InboxItem {
+   running: boolean
+ }
+
++export interface InboxRow extends InboxItem {
++  connectionId: null | string
++  profile: string
++  key: string
++}
++
+ interface InboxListResponse {
+   items: InboxItem[]
+   unread_count: number
+@@ -64,7 +72,7 @@ const TICK_COALESCE_MS = 1_500
+ // Older backends broadcast no change events: poll slowly instead.
+ const BACKSTOP_POLL_MS = 60_000
+
+-export const $inboxItems = atom<InboxItem[]>([])
++export const $inboxItems = atom<InboxRow[]>([])
+ export const $inboxUnreadCount = atom(0)
+ /** False until a backend answers `inbox.list`; false again on -32601 (older
+  *  backend). Hides the sidebar entry rather than showing a dead page. */
+@@ -75,52 +83,118 @@ export const $inboxLoaded = atom(false)
+  *  the page offers Retry instead of loading forever. Cleared by a landed list. */
+ export const $inboxLoadError = atom(false)
+
+-interface ScopeState {
+-  scope: string
+-  /** Runs already seen FINISHED in this scope. Null = no baseline yet. */
+-  settled: null | Set<string>
+-  /** session_id -> unread value we wrote and have not seen confirmed. */
+-  pendingWrites: Map<string, boolean>
++interface OwnerPage {
++  items: InboxRow[]
++  unreadCount: number
++  settled: Set<string>
++  pendingWrites: Map<string, { unread: boolean }>
+ }
+
+-let state: ScopeState = { scope: '', settled: null, pendingWrites: new Map() }
+-// Only one window per app raises new-result alerts; peers just mirror the list.
+-let announces = true
+-let inFlight: null | Promise<void> = null
+-let rerunRequested = false
+-
+ interface InboxScope {
+   connectionId: null | string
+-  profile: string
+-  scope: string
++  profiles: string[]
++  key: string
++}
++
++// The active machine's /api/profiles is the inventory, including on an isolated
++// server. The fleet roster can narrow or alias it, never add another machine's
++// agents. A legacy untagged connection has no exact cross-profile resume route.
++function visibleProfiles(connectionId: null | string): string[] {
++  const active = $activeGatewayProfile.get()
++  const profiles = $profiles.get()
++
++  if (
++    !connectionId ||
++    !profiles.length ||
++    $sessionListProfileScope.get() !== ALL_PROFILES ||
++    isProfilePinnedWindow() ||
++    secondaryWindowOwnerRoute()
++  ) {
++    return [active]
++  }
++
++  const pinned = sshRemoteProfile(connectionId)
++
++  if (pinned) {
++    return [pinned]
++  }
++
++  const agents = new Map(
++    $fleetRoster
++      .get()
++      ?.agents.filter(agent => agent.connectionId === connectionId)
++      .map(agent => [agent.profile, agent])
++  )
++  const owners = new Set<string>()
++
++  for (const { name } of profiles) {
++    const profile = name.trim()
++    const agent = agents.get(profile)
++
++    if (profile && agent?.reachable !== false) {
++      owners.add(agent?.targetProfile?.trim() || profile)
++    }
++  }
++
++  return owners.size ? [...owners].sort() : [active]
+ }
+
+ function currentScope(): InboxScope {
+-  const connectionId = $activeConnectionId.get() ?? null
+-  const profile = $activeGatewayProfile.get()
++  const connectionId = $activeConnectionId.get()
++  const profiles = visibleProfiles(connectionId)
+
+-  return { connectionId, profile, scope: `${connectionId ?? ''}\u0000${profile}` }
++  return { connectionId, profiles, key: JSON.stringify([connectionId, profiles]) }
+ }
+
+-/** A reply belongs on screen only while its scope is both the cached one and
+- *  the one the window is on NOW (a switch may not have re-entered yet). */
+-function isLive(scope: string): boolean {
+-  return state.scope === scope && currentScope().scope === scope
++let scope: InboxScope | undefined
++const pages = new Map<string, OwnerPage>()
++// Only one window per app raises new-result alerts; peers just mirror the list.
++let announces = true
++let inFlight: null | Promise<void> = null
++const requested = new Set<string>()
++
++function publish(failed = false, missingMethod = false): void {
++  const loaded = pages.size > 0
++  const lists = [...pages.values()]
++
++  batch(() => {
++    $inboxItems.set(lists.flatMap(page => page.items).sort((a, b) => b.delivered_at - a.delivered_at))
++    $inboxUnreadCount.set(lists.reduce((sum, page) => sum + page.unreadCount, 0))
++    // An empty cache during a switch or a transient failure says nothing about support.
++    if (loaded || missingMethod) {
++      $inboxAvailable.set(loaded)
++    }
++
++    $inboxLoaded.set(loaded)
++    $inboxLoadError.set(!loaded && failed)
++  })
+ }
+
+-function enterScope(scope: string): void {
+-  if (state.scope === scope) {
+-    return
++function enterScope(next: InboxScope): InboxScope {
++  if (scope?.key === next.key) {
++    return scope
++  }
++
++  // Keep the baseline and optimistic writes of owners that remain visible.
++  for (const profile of pages.keys()) {
++    if (scope?.connectionId !== next.connectionId || !next.profiles.includes(profile)) {
++      pages.delete(profile)
++    }
+   }
+
+-  state = { scope, settled: null, pendingWrites: new Map() }
+-  $inboxItems.set([])
+-  $inboxUnreadCount.set(0)
+-  $inboxLoaded.set(false)
+-  $inboxLoadError.set(false)
++  scope = next
++  requested.clear()
++  inFlight = null
++  publish()
++
++  return next
++}
++
++function isLive(start: InboxScope): boolean {
++  return scope === start && start.key === currentScope().key
+ }
+
+-function announce(fresh: InboxItem[]): void {
++function announce(fresh: InboxRow[]): void {
+   if (!announces || !fresh.length) {
+     return
+   }
+@@ -138,147 +212,181 @@ function announce(fresh: InboxItem[]): void {
+     body,
+     global: true,
+     kind: 'inbox',
+-    tag: single ? `inbox:${first.session_id}` : 'inbox',
++    tag: single ? `inbox:${first.key}` : 'inbox',
+     title
+   })
+ }
+
+-function commit(response: InboxListResponse): void {
+-  const items = (response.items ?? []).map(item => {
+-    const written = state.pendingWrites.get(item.session_id)
+-
+-    if (written === undefined) {
+-      return item
++function commit(connectionId: null | string, profile: string, response: InboxListResponse): InboxRow[] {
++  const previous = pages.get(profile)
++  const pendingWrites = previous?.pendingWrites ?? new Map<string, { unread: boolean }>()
++  const settled = previous?.settled ?? new Set<string>()
++  const fresh: InboxRow[] = []
++  let unreadCount = response.unread_count ?? response.items.filter(item => item.unread).length
++
++  const items = response.items.map(item => {
++    const key = JSON.stringify([connectionId, profile, item.session_id])
++    const written = pendingWrites.get(key)
++    const unread = written?.unread ?? item.unread
++
++    if (unread !== item.unread) {
++      unreadCount += unread ? 1 : -1
++    } else {
++      pendingWrites.delete(key)
+     }
+
+-    if (written === item.unread) {
+-      state.pendingWrites.delete(item.session_id)
++    const row = { ...item, connectionId, key, profile, unread }
++
++    if (!row.running && !settled.has(key)) {
++      settled.add(key)
++
++      if (previous) {
++        fresh.push(row)
++      }
+     }
+
+-    return { ...item, unread: written }
++    return row
+   })
+
+-  let unreadCount = response.unread_count ?? items.filter(item => item.unread).length
++  pages.set(profile, { items, pendingWrites, settled, unreadCount: Math.max(0, unreadCount) })
+
+-  for (const [id, written] of state.pendingWrites) {
+-    const listed = response.items.find(item => item.session_id === id)
++  return fresh
++}
+
+-    if (listed && listed.unread !== written) {
+-      unreadCount += written ? 1 : -1
++// An owner may need its own pooled socket. Bound concurrent leases, and don't
++// start the rest of an old machine's queue after the user switches away.
++const MAX_CONCURRENT_LISTS = 4
++
++async function fetchOnce(start: InboxScope, profiles: string[]): Promise<void> {
++  const hadResults = [...pages.values()].some(page => page.settled.size)
++  const fresh: InboxRow[] = []
++  let failed = false
++  let missingMethod = false
++  const queue = profiles.values()
++
++  const worker = async () => {
++    for (const profile of queue) {
++      if (scope !== start) {
++        return
++      }
++
++      let response: InboxListResponse
++      try {
++        response = await requestGatewayForAgent<InboxListResponse>(start.connectionId, profile, 'inbox.list', {
++          limit: INBOX_LIST_LIMIT
++        })
++      } catch (error) {
++        if (!isLive(start)) {
++          return
++        }
++
++        if (isMissingRpcMethod(error)) {
++          missingMethod = true
++          pages.delete(profile)
++        } else {
++          // A transient error keeps this owner's last good page, if any.
++          failed = true
++        }
++        continue
++      }
++
++      if (!isLive(start)) {
++        return
++      }
++
++      fresh.push(...commit(start.connectionId, profile, response))
++      // A slow sibling must not strand the first results behind the loader.
++      if (profiles.length > 1 && !$inboxItems.get().length && response.items.length) {
++        publish()
++      }
+     }
+   }
+
+-  const finished = items.filter(item => !item.running)
++  await Promise.all(Array.from({ length: Math.min(MAX_CONCURRENT_LISTS, profiles.length) }, worker))
+
+-  if (state.settled) {
+-    const settled = state.settled
+-
+-    // The first routine result to land in an Inbox that had none (one alerting window counts it).
+-    if (announces && settled.size === 0 && finished.length > 0) {
+-      recordIaAction('ia.first_result.proactive', 'state')
+-    }
++  if (!isLive(start)) {
++    return
++  }
+
+-    announce(finished.filter(item => item.unread && !settled.has(item.session_id)))
++  if (announces && !hadResults && fresh.length) {
++    recordIaAction('ia.first_result.proactive', 'state')
+   }
+
+-  state.settled = new Set([...(state.settled ?? []), ...finished.map(item => item.session_id)])
+-  $inboxItems.set(items)
+-  $inboxUnreadCount.set(Math.max(0, unreadCount))
+-  $inboxAvailable.set(true)
+-  $inboxLoaded.set(true)
+-  $inboxLoadError.set(false)
++  announce(fresh.filter(item => item.unread))
++  publish(failed, missingMethod && !failed)
+ }
+
+-async function fetchOnce(): Promise<void> {
+-  const { connectionId, profile, scope } = currentScope()
+-
+-  enterScope(scope)
+-
+-  try {
+-    const response = await requestGatewayForAgent<InboxListResponse>(connectionId, profile, 'inbox.list', {
+-      limit: INBOX_LIST_LIMIT
+-    })
+-
+-    if (isLive(scope)) {
+-      commit(response)
+-    }
+-  } catch (error) {
+-    if (!isLive(scope)) {
+-      return
+-    }
++/** Coalesce a burst into one follow-up per affected owner. */
++export function refreshInbox(profiles?: ReadonlySet<string>): Promise<void> {
++  const start = enterScope(currentScope())
+
+-    if (isMissingRpcMethod(error)) {
+-      $inboxAvailable.set(false)
+-      $inboxItems.set([])
+-      $inboxUnreadCount.set(0)
+-    } else if (!$inboxLoaded.get()) {
+-      $inboxLoadError.set(true)
++  for (const profile of start.profiles) {
++    if (!profiles || profiles.has(profile)) {
++      requested.add(profile)
+     }
+-    // After a landed list a failure is transient: keep it; the next tick retries.
+   }
+-}
+-
+-/** Fetch the active scope's inbox. Coalesced: calls during an in-flight fetch
+- *  collapse into ONE follow-up fetch, so a burst of change ticks costs two
+- *  requests at most. */
+-export function refreshInbox(): Promise<void> {
+-  if (inFlight) {
+-    rerunRequested = true
+
+-    return inFlight
++  if (inFlight || !requested.size) {
++    return inFlight ?? Promise.resolve()
+   }
+
+   inFlight = (async () => {
+     try {
+-      do {
+-        rerunRequested = false
+-        await fetchOnce()
+-      } while (rerunRequested)
++      while (scope === start && requested.size) {
++        const targets = [...requested]
++        requested.clear()
++        await fetchOnce(start, targets)
++      }
+     } finally {
+-      inFlight = null
++      if (scope === start) {
++        inFlight = null
++      }
+     }
+   })()
+
+   return inFlight
+ }
+
+-function paintUnread(sessionId: string, unread: boolean): boolean {
+-  const items = $inboxItems.get()
+-  const index = items.findIndex(item => item.session_id === sessionId)
++function paintUnread(page: OwnerPage, key: string, unread: boolean): boolean {
++  const index = page.items.findIndex(item => item.key === key)
+
+-  if (index === -1 || items[index].unread === unread) {
++  if (index === -1 || page.items[index].unread === unread) {
+     return false
+   }
+
+-  $inboxItems.set(items.map((item, i) => (i === index ? { ...item, unread } : item)))
+-  $inboxUnreadCount.set(Math.max(0, $inboxUnreadCount.get() + (unread ? 1 : -1)))
++  page.items[index] = { ...page.items[index], unread }
++  page.unreadCount = Math.max(0, page.unreadCount + (unread ? 1 : -1))
++  publish()
+
+   return true
+ }
+
+-/** Mark one run read (or unread): paint now, write `inbox.read`, roll back if
+- *  the backend refuses. No-op when the row is unknown or already in that state. */
+-export async function markInboxItemRead(sessionId: string, read = true): Promise<void> {
+-  const { connectionId, profile, scope } = currentScope()
++/** Mark only the clicked owner's run. An old failure cannot undo a newer write. */
++export async function markInboxItemRead(item: InboxRow, read = true): Promise<void> {
++  const { connectionId, profile, key } = item
++  const page = pages.get(profile)
+
+-  if (state.scope !== scope || !paintUnread(sessionId, !read)) {
++  if (!scope || !isLive(scope) || !page || !paintUnread(page, key, !read)) {
+     return
+   }
+
+-  state.pendingWrites.set(sessionId, !read)
++  const write = { unread: !read }
++  page.pendingWrites.set(key, write)
+
+   try {
+     await requestGatewayForAgent<InboxReadResponse>(connectionId, profile, 'inbox.read', {
+       read,
+-      session_id: sessionId
++      session_id: item.session_id
+     })
+   } catch (error) {
+-    if (!isLive(scope)) {
++    const current = pages.get(profile)
++
++    if (!scope || !isLive(scope) || current?.pendingWrites.get(key) !== write) {
+       return
+     }
+
+-    state.pendingWrites.delete(sessionId)
+-    paintUnread(sessionId, read)
++    current.pendingWrites.delete(key)
++    paintUnread(current, key, read)
+     throw error
+   }
+ }
+@@ -311,34 +419,51 @@ export function watchInbox({ announce: raiseAlerts = true }: { announce?: boolea
+     }
+   }
+
++  const changed = new Set<string>()
+   const onTick = (tick: number) => {
+-    const scope = currentScope()
++    const { connectionId, profiles } = currentScope()
+     const notice = sessionsChangeNoticeForTick(tick)
+
+-    if (!sessionsNoticeMatchesOwner(notice, scope.connectionId, scope.profile)) {
+-      return
++    for (const profile of profiles) {
++      if (sessionsNoticeMatchesOwner(notice, connectionId, profile)) {
++        changed.add(profile)
++      }
+     }
+
+-    if (tickTimer === null) {
++    if (changed.size && tickTimer === null) {
+       tickTimer = setTimeout(() => {
+         tickTimer = null
+-        refreshIfOpen()
++
++        if (open() && changed.size) {
++          void refreshInbox(changed)
++        }
++
++        changed.clear()
+       }, TICK_COALESCE_MS)
+     }
+   }
+
+   const onScopeOrState = () => {
+-    // Drop the old scope's cache now, socket open or not: an in-flight reply
+-    // for it then fails the scope check instead of painting or announcing.
+-    enterScope(currentScope().scope)
++    changed.clear()
++    enterScope(currentScope())
+     syncPoll()
+     refreshIfOpen()
+   }
+
++  const onOwners = () => {
++    if (scope?.key !== currentScope().key) {
++      onScopeOrState()
++    }
++  }
++
+   const unsubscribers = [
+     $gatewayState.listen(onScopeOrState),
+-    $activeGatewayProfile.listen(onScopeOrState),
+-    $activeConnectionId.listen(onScopeOrState),
++    $activeGatewayProfile.listen(onOwners),
++    $activeConnectionId.listen(onOwners),
++    $profiles.listen(onOwners),
++    $sessionListProfileScope.listen(onOwners),
++    $fleetRoster.listen(onOwners),
++    $connectionsRegistry.listen(onOwners),
+     $changeEventsAvailable.listen(syncPoll),
+     $sessionsChangeTick.listen(onTick)
+   ]
+@@ -360,13 +485,11 @@ export function watchInbox({ announce: raiseAlerts = true }: { announce?: boolea
+
+ /** @internal Tests: forget scope, baseline and in-flight bookkeeping. */
+ export function _resetInboxForTests(): void {
+-  state = { scope: '', settled: null, pendingWrites: new Map() }
++  scope = undefined
++  pages.clear()
++  requested.clear()
+   inFlight = null
+-  rerunRequested = false
+   announces = true
+-  $inboxItems.set([])
+-  $inboxUnreadCount.set(0)
+   $inboxAvailable.set(false)
+-  $inboxLoaded.set(false)
+-  $inboxLoadError.set(false)
++  publish()
+ }
