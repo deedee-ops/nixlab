@@ -49,22 +49,13 @@
 
       config = {
         home = {
-          packages = [
-            cfg.package
-            # token-saving output filter for the agent's terminal tool, see the activation below
-            pkgs.rtk
-          ];
+          packages = [ cfg.package ];
 
           file.".hermes/SOUL.md" = {
             source = cfg.instructions;
             # Hermes seeds a default one when it runs first
             force = true;
           };
-
-          # config.yaml stays mutable, so merge rtk's plugin into it; idempotent, no prompts
-          activation.rtk-hermes-plugin = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
-            run --quiet ${lib.getExe pkgs.rtk} init -g --agent hermes --auto-patch --no-trust-filters < /dev/null
-          '';
         };
 
         # not `hermes-gateway`: Hermes rewrites a unit of that name as its own
