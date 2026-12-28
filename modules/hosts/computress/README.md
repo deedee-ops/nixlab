@@ -119,6 +119,12 @@ cache.
 The limit itself costs nothing: VRAM stays ~7.7 GB (the pool fills the card either way), RAM +0.6-0.9 GB. A 125K
 prompt reads in ~49 s (64K: ~25 s); decode after it is 5-10% slower.
 
+## Context 128K -> 256K (2026-12-29)
+
+`features.nixos.polystrata.context = 262144`, not benchmarked on the current models yet. UD-Q4_K_XL on 2026-12-10 (32 GB,
+200 W, 256K limit): a 64K prompt ran as fast as with the 64K limit, a 256K prompt read in ~103 s (2488 tok/s) and decoded
+at 40 tok/s (59 at 64K).
+
 ## Chandra OCR 2 (2026-12-26)
 
 PolyStrata only runs MoE models, so llama.cpp serves this dense 5.3B (Q6_K); llama-swap on port 8080 runs one engine at

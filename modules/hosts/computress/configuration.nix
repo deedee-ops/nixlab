@@ -156,9 +156,8 @@
             # MTP head in its own file). DealignAI's licence allows own use, not hosted inference for third parties.
             # --window 2 on both: 64K decode ~130 tok/s vs ~115 with the upstream default (GSQ)
             defaultModel = "uncensored";
-            # 128K: same speed as 64K for prompts up to 64K, a 125K prompt reads in ~49 s at ~2550 tok/s (README);
-            # <1 GB more RAM, VRAM unchanged
-            context = 131072;
+            # 256K: a higher limit doesn't slow shorter prompts down; reading a full one takes ~100 s (README)
+            context = 262144;
             apiMonitor = true;
             models = {
               cyber = {
@@ -227,6 +226,10 @@
             settings = {
               reasoning_effort = "low";
               reasoning_budget_tokens = 4096;
+              # with the MTP draft layer on, requests without sampling values run greedy, and Qwen4 then tends to loop
+              # in its thinking. Any value here brings back the model card's sets (thinking 1.0/0.95/20, else
+              # 0.7/0.8/20 + presence penalty 1.5); min_p 0 is the card's own, a temperature would override both sets
+              sampling.min_p = 0;
             };
           };
 
