@@ -145,6 +145,8 @@
 
           polystrata = {
             enable = true;
+            # only through Caddy, see `caddy` above
+            openFirewall = false;
             source = {
               rev = "3649b66fa5ac447fc996ffabb2acd4f620c513a4";
               hash = "sha256-8OCnufDuX9xeP2GQ43FnckhkZ+Etw8PC02romknBWno=";
