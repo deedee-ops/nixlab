@@ -1,11 +1,11 @@
-{ inputs, ... }:
+{ self, ... }:
 {
   # Hermes Desktop (Electron), the client for the agents on the hermes host (Settings -> Machines -> SSH,
   # `ajgon@192.168.3.21:22`). It runs the system `ssh` in BatchMode with its own ControlMaster, so the host's
   # ssh config and keys apply. Starts with the session.
   #
   # The package bundles a local `hermes` (HERMES_DESKTOP_HERMES) for the app-managed "Local" machine, state in
-  # ~/.hermes. Same flake input as the hermes host, which keeps its own nixpkgs (see features-home-hermes).
+  # ~/.hermes. Same package as the hermes host, which keeps its own nixpkgs (see features-home-hermes).
   flake.homeModules.features-home-hermes-desktop =
     {
       config,
@@ -18,7 +18,7 @@
       # The Inbox lists only the active agent's results. The patch is NousResearch/hermes-agent PR 170051 (all agents of
       # the connected machine) without its tests: drop it once a release has it.
       hermesPkg =
-        inputs.hermes-agent.packages."${pkgs.stdenv.hostPlatform.system}".desktop.override
+        self.packages."${pkgs.stdenv.hostPlatform.system}".hermes-agent.hermesDesktop.override
           (old: {
             hermesNpmLib = old.hermesNpmLib // {
               buildPnpmPackage =

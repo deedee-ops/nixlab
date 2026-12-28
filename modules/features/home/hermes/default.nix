@@ -1,5 +1,16 @@
-{ inputs, ... }:
+{ self, ... }:
 {
+  perSystem =
+    { inputs', lib, ... }:
+    {
+      # Upstream's flake stamps every build as 0.0.0, so plugins with a minimum Hermes version refuse to install
+      # (NousResearch/hermes-agent issue 144616): take the version from the release tag the input is pinned to.
+      packages.hermes-agent = inputs'.hermes-agent.packages.default.override {
+        version = lib.removePrefix "v" (lib.importJSON ../../../../flake.lock)
+        .nodes.hermes-agent.original.ref;
+      };
+    };
+
   # Hermes Agent (Nous Research): CLI plus the gateway (messaging platforms, cron jobs) as a user service.
   #
   # Only upstream's package is used, not its home-manager module: that one runs the gateway with NoNewPrivileges (no
@@ -23,8 +34,8 @@
         package = lib.mkOption {
           type = lib.types.package;
           description = "Hermes Agent package to install.";
-          default = inputs.hermes-agent.packages."${pkgs.stdenv.hostPlatform.system}".default;
-          defaultText = lib.literalMD "the `hermes-agent` flake input";
+          default = self.packages."${pkgs.stdenv.hostPlatform.system}".hermes-agent;
+          defaultText = lib.literalMD "the `hermes-agent` flake input, with its release version";
         };
         instructions = lib.mkOption {
           type = lib.types.path;
