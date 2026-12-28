@@ -6,11 +6,18 @@
       imports = [
         self.nixosModules.hardware-qemu-guest
 
+        self.nixosModules.features-nixos-caddy
         self.nixosModules.features-nixos-networking
       ];
 
       features = {
         nixos = {
+          # Hermes' web app; it only accepts this name with `webapp.public_url` set in ~/.hermes/config.yaml
+          caddy = {
+            host = "hermes.ajgon.casa";
+            target = "127.0.0.1:9120";
+          };
+
           disks = {
             enable = true;
             filesystem = "ext4";

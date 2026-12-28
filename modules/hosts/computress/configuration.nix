@@ -17,6 +17,7 @@
         self.nixosModules.hardware-nvidia
         self.nixosModules.hardware-tuf-x570-plus
 
+        self.nixosModules.features-nixos-caddy
         self.nixosModules.features-nixos-comfyui
         self.nixosModules.features-nixos-networking
         self.nixosModules.features-nixos-polystrata
@@ -24,6 +25,12 @@
 
       features = {
         nixos = {
+          # the LLM API (polystrata.port)
+          caddy = {
+            host = "ai.ajgon.casa";
+            target = "127.0.0.1:8080";
+          };
+
           # one at a time: both want all 8 GB of VRAM. ComfyUI also turns on nvidia.tensorUnlock and stock power
           comfyui = {
             enable = false;
