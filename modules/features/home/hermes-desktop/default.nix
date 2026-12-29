@@ -1,8 +1,7 @@
 { inputs, self, ... }:
 {
-  # Hermes Desktop (Electron), the client for the agents on the hermes host (Settings -> Machines -> SSH,
-  # `ajgon@192.168.3.21:22`). It runs the system `ssh` in BatchMode with its own ControlMaster, so the host's
-  # ssh config and keys apply. Starts with the session.
+  # Hermes Desktop (Electron), the client for the agents on the hermes host through its gateway,
+  # https://hermes.ajgon.casa. Starts with the session.
   #
   # The package bundles a local `hermes` (HERMES_DESKTOP_HERMES) for the app-managed "Local" machine, state in
   # ~/.hermes. Same package as the hermes host, which keeps its own nixpkgs (see features-home-hermes).
@@ -36,6 +35,10 @@
           sleep 1
         done
       '';
+      taskSend = pkgs.writers.writePython3Bin "hermes-task-send" {
+        libraries = [ pkgs.python3Packages.websockets ];
+        flakeIgnore = [ "E501" ];
+      } (builtins.readFile ./task-send.py);
     in
     {
       options.features.home.hermes-desktop.taskInboxPackage = lib.mkOption {
@@ -45,25 +48,26 @@
         default = pkgs.writeShellApplication {
           name = "hermes-task-inbox";
           runtimeInputs = [
-            config.programs.ssh.package
             inputs.vicinae.packages.${pkgs.stdenv.hostPlatform.system}.default
             pkgs.coreutils
-            pkgs.gnugrep
             pkgs.libnotify
             pkgs.util-linux
+            taskSend
           ];
           runtimeEnv = {
-            AGENT_SOCKET = config.services.ssh-agent.socket;
-            HERMES_HOST = "ajgon@192.168.3.21";
+            HERMES_URL = "wss://hermes.ajgon.casa";
             HERMES_AGENT = "planner";
-            # by title, so a new chat of that name takes over
             HERMES_CHAT = "TASK INBOX";
+            HERMES_TOKEN_FILE = config.sops.secrets."features/home/hermes-desktop/sessionToken".path;
           };
           text = builtins.readFile ./task-inbox.sh;
         };
       };
 
       config = {
+        # HERMES_DASHBOARD_SESSION_TOKEN from ~/.hermes/.env on the hermes host: full control of Hermes, never expires
+        sops.secrets."features/home/hermes-desktop/sessionToken" = { };
+
         home.packages = [
           hermesPkg
           config.features.home.hermes-desktop.taskInboxPackage
