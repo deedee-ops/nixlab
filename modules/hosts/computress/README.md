@@ -125,6 +125,21 @@ prompt reads in ~49 s (64K: ~25 s); decode after it is 5-10% slower.
 200 W, 256K limit): a 64K prompt ran as fast as with the 64K limit, a 256K prompt read in ~103 s (2488 tok/s) and decoded
 at 40 tok/s (59 at 64K).
 
+## Old thinking dropped at high and xhigh (2026-12-29)
+
+`features.nixos.polystrata.dropThinkingAt`. Hermes sends all earlier thinking back with every request. In one agent run at
+`high` that grew to 303K characters against 28K of tool results and text, and the model redid finished work for 10 of 14
+minutes. One stuck turn replayed, one run each:
+
+| Replay | Output tokens | "wait", "actually", "hmm" |
+|---|---|---|
+| as it was (thinking cap 4096) | 4220, capped | 55 |
+| cap 24K | 11515 | 211 |
+| `low` | 4216, capped | 63 |
+| old thinking replaced by "Done with this step." | 104 | 0 |
+
+The last one is a hint to the model as well; plain removal, which is what the option does, wasn't measured.
+
 ## Chandra OCR 2 (2026-12-26)
 
 PolyStrata only runs MoE models, so llama.cpp serves this dense 5.3B (Q6_K); llama-swap on port 8080 runs one engine at

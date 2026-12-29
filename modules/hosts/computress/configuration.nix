@@ -221,6 +221,12 @@
               "--vram-pool"
               "--lock-experts"
             ];
+            # an agent at high rereads all its old thinking on every call and got stuck in it (README); at low there is
+            # little of it, and it holds the plan
+            dropThinkingAt = [
+              "high"
+              "xhigh"
+            ];
             # mail, invoices, logs, release-notes research: "low" thinks ~1/10 of the default (high) and answered as well
             # in tests; requests may still ask for none/medium (and their own budget)
             settings = {

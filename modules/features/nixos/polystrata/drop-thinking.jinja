@@ -1,0 +1,12 @@
+{#- Put in front of a model's own chat template: at these efforts the thinking of earlier replies is left out.
+    `medium` arrives here as `high` (Qwen4 has no medium), and no effort at all is Qwen4's default, high. -#}
+{%- if enable_thinking | default(none) is not false and (reasoning_effort | default(none) or 'high') in @efforts@ -%}
+    {%- set dropped = namespace(messages=[]) -%}
+    {%- for message in messages -%}
+        {%- if message.role == 'assistant' -%}
+            {%- set message = dict(message, reasoning_content='', reasoning='') -%}
+        {%- endif -%}
+        {%- set dropped.messages = dropped.messages + [message] -%}
+    {%- endfor -%}
+    {%- set messages = dropped.messages -%}
+{%- endif -%}
