@@ -77,7 +77,7 @@ _: {
           clientId = lib.mkOption {
             type = lib.types.str;
             description = "Public OIDC client (PKCE) whose ID token frps accepts";
-            default = "frp";
+            default = "090e813c-91fb-41ee-97f4-e7331f6289f7";
           };
         };
       };

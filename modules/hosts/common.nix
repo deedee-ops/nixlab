@@ -102,6 +102,7 @@
                 server = "https://deedee.internal:6443";
                 certificateAuthority = ../../assets/deedee-kube-ca.crt;
                 issuerUrl = "https://id.ajgon.casa";
+                clientId = "edd634bd-3a62-4498-8f21-3b1ead10299f";
               };
             };
 
