@@ -69,6 +69,13 @@
           };
         };
 
+        # Hermes' own service, from `hermes gateway install` and some setup prompts: it has no NixOS paths in PATH, so jobs
+        # find no programs, and while it runs the one below can't start. Masked, so that the install fails instead.
+        xdg.configFile."systemd/user/hermes-gateway.service" = {
+          source = config.lib.file.mkOutOfStoreSymlink "/dev/null";
+          force = true; # replaces an installed one
+        };
+
         # not `hermes-gateway`: Hermes rewrites a unit of that name as its own
         systemd.user.services.hermes-agent = {
           Unit = {
@@ -83,7 +90,8 @@
               "HERMES_SUPERVISED_CHILD=1"
             ];
             # login shell, so sessions get the full system PATH (incl. sudo wrapper) and session variables
-            ExecStart = "${lib.getExe pkgs.zsh} -lc 'exec hermes gateway run'";
+            # --replace: takes over from a gateway that Hermes Desktop or the CLI started in the background meanwhile
+            ExecStart = "${lib.getExe pkgs.zsh} -lc 'exec hermes gateway run --replace'";
             Restart = "always";
             RestartSec = 5;
             # 75 = asks to be restarted, 78 = fatal configuration error, retrying won't help
