@@ -7,6 +7,19 @@
       lib,
       ...
     }:
+    let
+      inherit (inputs.vicinae.lib.${pkgs.stdenv.hostPlatform.system}) mkVicinaeExtension;
+
+      # The store name is the directory Vicinae loads the extension from, and so part of its deeplinks and
+      # stored preferences: keep it equal to the manifest name, without a version.
+      mkLocalExtension =
+        name:
+        mkVicinaeExtension {
+          inherit name;
+          version = "0";
+          src = ./extensions + "/${name}";
+        };
+    in
     {
 
       config = {
@@ -18,13 +31,20 @@
         programs.noctalia.settings.theme.templates.community_ids = [ "vicinae" ];
 
         home = {
-          activation.init-vicinae-extensions = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-            mkdir -p "${config.xdg.dataHome}/vicinae/extensions"
-            cp -r "${./extensions}/"* "${config.xdg.dataHome}/vicinae/extensions"
-            chmod -R u+w "${config.xdg.dataHome}/vicinae/extensions"
-
-            ${lib.getExe' pkgs.systemd "systemctl"} --user restart vicinae
-          '';
+          activation = {
+            # Extensions used to be copied here; home-manager can't replace a real directory with a link.
+            remove-copied-vicinae-extensions = lib.hm.dag.entryBefore [ "checkLinkTargets" ] ''
+              for name in helpers supersonic; do
+                dir="${config.xdg.dataHome}/vicinae/extensions/$name"
+                if [ -d "$dir" ] && [ ! -L "$dir" ]; then
+                  run rm -rf "$dir"
+                fi
+              done
+            '';
+            restart-vicinae = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
+              run ${lib.getExe' pkgs.systemd "systemctl"} --user restart vicinae
+            '';
+          };
           packages = [
             pkgs.keepassxc
             pkgs.libqalculate
@@ -36,6 +56,8 @@
           enable = true;
           extensions = with inputs.vicinae-extensions.packages.${pkgs.stdenv.hostPlatform.system}; [
             keepassxc
+            (mkLocalExtension "helpers")
+            (mkLocalExtension "supersonic")
           ];
           systemd = {
             enable = true;
