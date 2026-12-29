@@ -1,4 +1,4 @@
-{ self, ... }:
+{ inputs, self, ... }:
 {
   # Hermes Desktop (Electron), the client for the agents on the hermes host (Settings -> Machines -> SSH,
   # `ajgon@192.168.3.21:22`). It runs the system `ssh` in BatchMode with its own ControlMaster, so the host's
@@ -38,16 +38,46 @@
       '';
     in
     {
-      home.packages = [ hermesPkg ];
+      options.features.home.hermes-desktop.taskInboxPackage = lib.mkOption {
+        type = lib.types.package;
+        description = "`hermes-task-inbox` script: asks for a line of text and sends it to planner's TASK INBOX chat.";
+        readOnly = true;
+        default = pkgs.writeShellApplication {
+          name = "hermes-task-inbox";
+          runtimeInputs = [
+            config.programs.ssh.package
+            inputs.vicinae.packages.${pkgs.stdenv.hostPlatform.system}.default
+            pkgs.coreutils
+            pkgs.gnugrep
+            pkgs.libnotify
+            pkgs.util-linux
+          ];
+          runtimeEnv = {
+            AGENT_SOCKET = config.services.ssh-agent.socket;
+            HERMES_HOST = "ajgon@192.168.3.21";
+            HERMES_AGENT = "planner";
+            # by title, so a new chat of that name takes over
+            HERMES_CHAT = "TASK INBOX";
+          };
+          text = builtins.readFile ./task-inbox.sh;
+        };
+      };
 
-      systemd.user.services = lib.mkMerge [
-        (lib.mkGuiStartupService {
-          package = hermesPkg;
-          preStart = lib.optional (claudeDesktop && niri != null) "-${waitForClaude}";
-        })
-        (lib.optionalAttrs claudeDesktop {
-          "${hermesPkg.pname}".Unit.After = [ "claude-desktop.service" ];
-        })
-      ];
+      config = {
+        home.packages = [
+          hermesPkg
+          config.features.home.hermes-desktop.taskInboxPackage
+        ];
+
+        systemd.user.services = lib.mkMerge [
+          (lib.mkGuiStartupService {
+            package = hermesPkg;
+            preStart = lib.optional (claudeDesktop && niri != null) "-${waitForClaude}";
+          })
+          (lib.optionalAttrs claudeDesktop {
+            "${hermesPkg.pname}".Unit.After = [ "claude-desktop.service" ];
+          })
+        ];
+      };
     };
 }

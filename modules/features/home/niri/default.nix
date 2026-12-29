@@ -363,13 +363,20 @@
                     ];
                   };
 
-                  "Mod+E".spawn = _: {
-                    props = [
-                      (lib.getExe noctaliaPkg)
-                      "msg"
-                      "panel-toggle"
-                      "ajgon/todo:panel"
-                    ];
+                  "Mod+E" = _: {
+                    props = {
+                      repeat = false;
+                    };
+                    content.spawn =
+                      if hermesDesktop then
+                        [ (lib.getExe config.features.home.hermes-desktop.taskInboxPackage) ]
+                      else
+                        [
+                          (lib.getExe noctaliaPkg)
+                          "msg"
+                          "panel-toggle"
+                          "ajgon/todo:panel"
+                        ];
                   };
                   "Mod+A".spawn = _: {
                     props = [
