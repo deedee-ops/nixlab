@@ -138,7 +138,10 @@ minutes. One stuck turn replayed, one run each:
 | `low` | 4216, capped | 63 |
 | old thinking replaced by "Done with this step." | 104 | 0 |
 
-The last one is a hint to the model as well; plain removal, which is what the option does, wasn't measured.
+The last one is a hint to the model as well. With the option on, the first two long Hermes jobs at `high` (76 and about 45
+turns) didn't loop, but the second one ended without its report: the 4096-token thinking cap cut a useful app-by-app review
+off, and the model closed with one sentence and no tool call. Hence `reasoning_budget_tokens = 16384`; a turn that does get
+stuck then takes up to ~3 min.
 
 ## Chandra OCR 2 (2026-12-26)
 

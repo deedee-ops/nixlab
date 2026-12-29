@@ -231,7 +231,9 @@
             # in tests; requests may still ask for none/medium (and their own budget)
             settings = {
               reasoning_effort = "low";
-              reasoning_budget_tokens = 4096;
+              # for every effort, PolyStrata has no cap per level: 4096 cut a long report at high off before it was
+              # written, and the agent stopped there (README)
+              reasoning_budget_tokens = 16384;
               # with the MTP draft layer on, requests without sampling values run greedy, and Qwen4 then tends to loop
               # in its thinking. Any value here brings back the model card's sets (thinking 1.0/0.95/20, else
               # 0.7/0.8/20 + presence penalty 1.5); min_p 0 is the card's own, a temperature would override both sets
