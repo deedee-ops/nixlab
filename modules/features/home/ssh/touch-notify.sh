@@ -68,9 +68,10 @@ done
 # e.g. a root process (sudo), whose sockets are not ours to look into
 body="${body:-unknown requester
 $prompt}"
-body="${body//&/&amp;}"
-body="${body//</&lt;}"
-body="${body//>/&gt;}"
+# quoted: a bare & in the replacement is the matched text
+body="${body//&/"&amp;"}"
+body="${body//</"&lt;"}"
+body="${body//>/"&gt;"}"
 
 id="$(notify-send --print-id --app-name=ssh --icon=dialog-password --urgency=critical "$summary" "$body")"
 close() {
