@@ -70,6 +70,8 @@
         services.pcscd.enable = true;
 
         features.nixos = {
+          audio.musicModeOnPlayback = true;
+
           home-manager.modules = [
             self.homeModules.features-home-console
             self.homeModules.features-home-gui

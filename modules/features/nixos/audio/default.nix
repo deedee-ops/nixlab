@@ -1,4 +1,22 @@
 _: {
+  # ~20 s of real time: nix build .#checks.x86_64-linux.bt-headset-mode
+  perSystem =
+    { pkgs, ... }:
+    {
+      checks.bt-headset-mode =
+        pkgs.runCommand "bt-headset-mode-test"
+          {
+            nativeBuildInputs = [
+              pkgs.jq
+              pkgs.pulseaudio
+            ];
+          }
+          ''
+            bash ${./bt-headset-mode-test.sh} ${./bt-headset-mode.sh}
+            touch $out
+          '';
+    };
+
   flake.nixosModules.features-nixos-audio =
     {
       config,
@@ -51,6 +69,11 @@ _: {
           '';
           default = 0;
         };
+        musicModeOnPlayback = lib.mkEnableOption ''
+          switching Bluetooth headsets in call mode back to music mode when an app other than Teams, Discord and
+          Telegram starts playing to them. Never during a call (while an app uses the headset's microphone), and music
+          that was already playing when call mode was switched on only counts after the call
+        '';
       };
 
       config = {
@@ -62,6 +85,21 @@ _: {
           wantedBy = [ "default.target" ];
           serviceConfig = {
             ExecStart = "${lib.getExe cfg.headsetModePackage} watch ${toString cfg.callModeIdleTimeout}";
+            Restart = "always";
+            RestartSec = 5;
+          };
+        };
+
+        systemd.user.services.bt-headset-mode-playback = lib.mkIf cfg.musicModeOnPlayback {
+          description = "Switch Bluetooth headsets back to music mode when other apps play";
+          after = [
+            "pipewire-pulse.service"
+            "wireplumber.service"
+          ];
+          wantedBy = [ "default.target" ];
+          serviceConfig = {
+            ExecStart = "${lib.getExe cfg.headsetModePackage} watch-playback";
+            # it ends when PipeWire restarts
             Restart = "always";
             RestartSec = 5;
           };
