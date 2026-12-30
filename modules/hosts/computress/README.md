@@ -125,9 +125,9 @@ prompt reads in ~49 s (64K: ~25 s); decode after it is 5-10% slower.
 200 W, 256K limit): a 64K prompt ran as fast as with the 64K limit, a 256K prompt read in ~103 s (2488 tok/s) and decoded
 at 40 tok/s (59 at 64K).
 
-## Old thinking dropped at high and xhigh (2026-12-29)
+## Old thinking trimmed at high and xhigh (2026-12-30)
 
-`features.nixos.polystrata.dropThinkingAt`. Hermes sends all earlier thinking back with every request. In one agent run at
+`features.nixos.polystrata.trimThinkingAt`. Hermes sends all earlier thinking back with every request. In one agent run at
 `high` that grew to 303K characters against 28K of tool results and text, and the model redid finished work for 10 of 14
 minutes. One stuck turn replayed, one run each:
 
@@ -138,10 +138,21 @@ minutes. One stuck turn replayed, one run each:
 | `low` | 4216, capped | 63 |
 | old thinking replaced by "Done with this step." | 104 | 0 |
 
-The last one is a hint to the model as well. With the option on, the first two long Hermes jobs at `high` (76 and about 45
-turns) didn't loop, but the second one ended without its report: the 4096-token thinking cap cut a useful app-by-app review
-off, and the model closed with one sentence and no tool call. Hence `reasoning_budget_tokens = 16384`; a turn that does get
-stuck then takes up to ~3 min.
+The last one is a hint to the model as well. At first the option dropped all old thinking. The first two long Hermes
+jobs at `high` (76 and about 45 turns) didn't loop, but the second one ended without its report: the 4096-token thinking
+cap cut a useful app-by-app review off, and the model closed with one sentence and no tool call. Hence
+`reasoning_budget_tokens = 16384`; a turn that does get stuck then takes up to ~3 min.
+
+The fifth job looped the other way: past turns all showed empty thinking, the model copied that, and ran ~100 near-identical
+tests without a thought. Placeholder text got copied as well. So the last paragraphs of each thought stay (600 characters).
+14 turns of that chat replayed with the recorded tool calls, the model's own thinking sent back, at `low`, 2 runs each:
+
+| Old thinking | Turns without thinking | "wait", "actually", "hmm" | Most tokens read again when a cut moved |
+|---|---|---|---|
+| none | 25 of 28 | 19 | - |
+| end of each, 600 characters | 0 of 28 | 214 | - |
+| last 4-7 thoughts whole | 0 of 28 | 350 | 35K |
+| all | 0 of 28 | 238 | - |
 
 ## Chandra OCR 2 (2026-12-26)
 

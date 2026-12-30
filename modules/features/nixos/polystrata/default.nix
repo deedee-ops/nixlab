@@ -284,9 +284,9 @@ _: {
       };
 
       # the server reads the chat template from the tokenizer directory its run config names: this points the config at
-      # a copy of that directory (links) with drop-thinking.jinja in front of the template
-      dropThinkingScript = pkgs.writeShellApplication {
-        name = "polystrata-drop-thinking";
+      # a copy of that directory (links) with trim-thinking.jinja in front of the template
+      trimThinkingScript = pkgs.writeShellApplication {
+        name = "polystrata-trim-thinking";
         runtimeInputs = [
           pkgs.coreutils
           pkgs.jq
@@ -299,10 +299,11 @@ _: {
           ln -s "$from"/* "$to"
           rm "$to/chat_template.jinja"
           cat ${
-            pkgs.writeText "drop-thinking.jinja" (
-              lib.replaceStrings [ "@efforts@" ] [ (builtins.toJSON cfg.dropThinkingAt) ] (
-                builtins.readFile ./drop-thinking.jinja
-              )
+            pkgs.writeText "trim-thinking.jinja" (
+              lib.replaceStrings
+                [ "@efforts@" "@chars@" ]
+                [ (builtins.toJSON cfg.trimThinkingAt) (toString cfg.trimThinkingTo) ]
+                (builtins.readFile ./trim-thinking.jinja)
             )
           } "$from/chat_template.jinja" > "$to/chat_template.jinja"
           jq --arg dir "$to" '.tokenizer = $dir' "$config" > "$config.new"
@@ -324,8 +325,8 @@ _: {
             jq -s '.[0] as $c | .[1] as $o | ($c * $o.settings) | .args += $o.extraArgs' \
               ${srcDir}/terminal/${m.configName} ${m.overlay} > "$RUNTIME_DIRECTORY/${m.configName}"
             ${lib.optionalString (
-              cfg.dropThinkingAt != [ ]
-            ) ''${lib.getExe dropThinkingScript} "$RUNTIME_DIRECTORY/${m.configName}"''}
+              cfg.trimThinkingAt != [ ]
+            ) ''${lib.getExe trimThinkingScript} "$RUNTIME_DIRECTORY/${m.configName}"''}
           '') (lib.attrValues models)}
 
           case "$1" in
@@ -724,7 +725,7 @@ _: {
           '';
         };
 
-        dropThinkingAt = lib.mkOption {
+        trimThinkingAt = lib.mkOption {
           type = lib.types.listOf (
             lib.types.enum [
               "low"
@@ -738,9 +739,17 @@ _: {
             "xhigh"
           ];
           description = ''
-            Qwen4 reasoning efforts at which the thinking of earlier replies is left out of the prompt, also inside a
-            chain of tool calls: a client that sends it all back (Hermes) otherwise has the model reread its own second
-            thoughts until it loops. `medium` counts as `high`. Applied at the next server start.
+            Qwen4 reasoning efforts at which the thinking of earlier replies is cut to its end (`trimThinkingTo`) in the
+            prompt, also inside a chain of tool calls: a client that sends it all back (Hermes) otherwise has the model
+            reread its own second thoughts until it loops. `medium` counts as `high`. Applied at the next server start.
+          '';
+        };
+
+        trimThinkingTo = lib.mkOption {
+          type = lib.types.ints.positive;
+          default = 600;
+          description = ''
+            Characters of each earlier reply's thinking that `trimThinkingAt` keeps: its last whole paragraphs that fit.
           '';
         };
 

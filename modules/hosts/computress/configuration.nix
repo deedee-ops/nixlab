@@ -221,9 +221,9 @@
               "--vram-pool"
               "--lock-experts"
             ];
-            # an agent at high rereads all its old thinking on every call and got stuck in it (README); at low there is
-            # little of it, and it holds the plan
-            dropThinkingAt = [
+            # an agent at high rereads all its old thinking on every call and got stuck in it; with none left it stopped
+            # thinking at all (README). At low there is little of it, and it holds the plan
+            trimThinkingAt = [
               "high"
               "xhigh"
             ];

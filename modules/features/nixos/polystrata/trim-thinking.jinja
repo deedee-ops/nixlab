@@ -1,0 +1,27 @@
+{#- Put in front of a model's own chat template: at these efforts only the last paragraphs of each earlier reply's thinking
+    stay, up to @chars@ characters. Never all of it gone: the model copies empty thinking and stops thinking itself.
+    `medium` arrives here as `high` (Qwen4 has no medium), and no effort at all is Qwen4's default, high. -#}
+{%- if enable_thinking | default(none) is not false and (reasoning_effort | default(none) or 'high') in @efforts@ -%}
+    {%- set trimmed = namespace(messages=[], tail='', full=false) -%}
+    {%- for message in messages -%}
+        {%- if message.role == 'assistant' -%}
+            {%- set thinking = message.reasoning_content or message.reasoning or '' -%}
+            {%- if thinking is not string -%}
+                {%- set thinking = '' -%}
+            {%- endif -%}
+            {%- set trimmed.tail = '' -%}
+            {%- set trimmed.full = false -%}
+            {%- for paragraph in (thinking | trim).split('\n\n') | reverse -%}
+                {%- if trimmed.tail and trimmed.tail | length + paragraph | length + 2 > @chars@ -%}
+                    {%- set trimmed.full = true -%}
+                {%- endif -%}
+                {%- if not trimmed.full -%}
+                    {%- set trimmed.tail = paragraph + ('\n\n' + trimmed.tail if trimmed.tail else '') -%}
+                {%- endif -%}
+            {%- endfor -%}
+            {%- set message = dict(message, reasoning_content=trimmed.tail[-@chars@:], reasoning='') -%}
+        {%- endif -%}
+        {%- set trimmed.messages = trimmed.messages + [message] -%}
+    {%- endfor -%}
+    {%- set messages = trimmed.messages -%}
+{%- endif -%}
