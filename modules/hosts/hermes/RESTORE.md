@@ -4,8 +4,9 @@ With the NAS alive, restore VM 101 from PBS instead. These steps are for losing 
 
 Only one copy may run at a time: two gateways would answer on the same messaging accounts. Power the old VM off first.
 
-1. From a desktop with KeePassXC: `nix run .#bootstrap -- hermes <ip>`. `nix.ajgon.casa` is gone in a fire, so use
-   `https://cache.nixos.org` as the substituter.
+1. From a desktop with KeePassXC: `nix run .#bootstrap -- hermes <ip>`.
+   In a fire `nix.ajgon.casa` is gone: switch to `cache.nixos.org` first, see step 1 of
+   [the claude host's RESTORE.md](../claude/RESTORE.md).
 2. On the new box, stop everything that touches the home. Don't run `hermes` before the restore:
 
    ```sh

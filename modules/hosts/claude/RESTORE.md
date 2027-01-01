@@ -4,8 +4,26 @@ With the NAS alive, restore VM 100 from PBS instead. These steps are for losing 
 
 Only one copy may run at a time: two boxes renewing the same Claude login can invalidate it. Power the old VM off first.
 
-1. From a desktop with KeePassXC: `nix run .#bootstrap -- claude <ip>`. `nix.ajgon.casa` is gone in a fire, so use
-   `https://cache.nixos.org` as the substituter.
+1. From a desktop with KeePassXC: `nix run .#bootstrap -- claude <ip>`.
+
+   In a fire `nix.ajgon.casa` is gone, so switch to `cache.nixos.org` first. In the nixlab checkout, for the new box (no
+   commit needed, covers claude and hermes):
+
+   ```sh
+   sed -i 's/homelabCache = true/homelabCache = false/' modules/features/nixos/agent/default.nix
+   ```
+
+   And for the desktop itself, if it runs one of our NixOS configs (its nix accepts no other cache from a normal user):
+
+   ```sh
+   sudo sed -i -e 's|^substituters = .*|substituters = https://cache.nixos.org|' \
+     -e 's|^trusted-public-keys = .*|trusted-public-keys = cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY=|' \
+     /etc/nix/nix.conf
+   sudo systemctl restart nix-daemon
+   ```
+
+   Undo on the desktop: `sudo ln -sfn /etc/static/nix/nix.conf /etc/nix/nix.conf`, then restart `nix-daemon` again.
+
 2. On the new box, stop everything that touches the home:
 
    ```sh
