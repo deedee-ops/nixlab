@@ -19,6 +19,7 @@ _: {
           pkgs.gnugrep
           pkgs.iproute2
           pkgs.libnotify
+          pkgs.procps
         ];
         runtimeEnv = {
           AGENT_SOCKET = config.services.ssh-agent.socket;

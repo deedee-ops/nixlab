@@ -73,7 +73,7 @@ body="${body//&/"&amp;"}"
 body="${body//</"&lt;"}"
 body="${body//>/"&gt;"}"
 
-id="$(notify-send --print-id --app-name=ssh --icon=dialog-password --urgency=critical "$summary" "$body")"
+id="$(notify-send --print-id --app-name=ssh --icon=dialog-password --urgency=critical "$summary" "$body")" || true
 close() {
   kill "${sleeper:-}" 2>/dev/null || true
   gdbus call --session --dest org.freedesktop.Notifications --object-path /org/freedesktop/Notifications \
@@ -81,8 +81,10 @@ close() {
   exit 0
 }
 trap close TERM INT
-# the security key gives up waiting for a touch long before this
 sleep 60 &
 sleeper=$!
 wait
+# The security key gives up waiting for a touch long before this, so it hangs. The agent has no timeout and serves
+# nobody else meanwhile: without the helper it fails this one signature and goes on.
+pkill -P "$PPID" -x ssh-sk-helper || true
 close
